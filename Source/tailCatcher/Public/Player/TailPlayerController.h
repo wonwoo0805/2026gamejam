@@ -19,6 +19,9 @@ class TAILCATCHER_API ATailPlayerController : public APlayerController
 public:
 	ATailPlayerController();
 
+	/** 테스트용: 호스트만 경기 시작 (P 키) */
+	UFUNCTION(Server, Reliable) void Server_RequestStartMatch();
+
 protected:
 	virtual void BeginPlay() override;           // 로컬 컨트롤러면 MappingContext 추가
 	virtual void SetupInputComponent() override; // Enhanced Input 바인딩
@@ -31,6 +34,7 @@ protected:
 	void HandleItem1(const FInputActionValue& Value);  // 1번 키 -> 슬롯 0
 	void HandleItem2(const FInputActionValue& Value);  // 2번 키 -> 슬롯 1
 	void HandleInteract(const FInputActionValue& Value); // F: 뽑기 시작 / 다시 누르면 취소
+	void HandleDebugStart(const FInputActionValue& Value); // P: 경기 시작 (호스트 전용)
 
 	void UseItemSlot(int32 SlotIndex);
 	/** 크로스헤어에 걸린 플레이어 (그래플링 훅 등 AimActor 아이템용) */
@@ -43,4 +47,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> Item1Action;
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> Item2Action;
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> InteractAction;
+	/** 테스트용 경기 시작 키. 비워 두면 바인딩 안 함 */
+	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> DebugStartAction;
 };

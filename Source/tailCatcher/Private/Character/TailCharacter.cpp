@@ -25,13 +25,13 @@
 
 namespace
 {
-	double GetServerNow(const UWorld* World)
+	double TailChar_GetServerNow(const UWorld* World)
 	{
 		const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 		return GS ? GS->GetServerWorldTimeSeconds() : 0.0;
 	}
 
-	bool HasFlag(uint8 Flags, ETailStatus Status)
+	bool TailChar_HasFlag(uint8 Flags, ETailStatus Status)
 	{
 		return (Flags & static_cast<uint8>(Status)) != 0;
 	}
@@ -108,7 +108,7 @@ bool ATailCharacter::TryAttack(const FVector& AimDir)
 	if (!HasAuthority() || !CanAct()) return false;
 
 	UWorld* World = GetWorld();
-	const double Now = GetServerNow(World);
+	const double Now = TailChar_GetServerNow(World);
 	if (Now < NextAttackServerTime) return false;
 
 	// 1) 조준 검증: 클라이언트가 보낸 방향이 복제된 컨트롤 회전과 크게 다르면 서버 값 사용
@@ -151,7 +151,7 @@ bool ATailCharacter::TryAttack(const FVector& AimDir)
 
 float ATailCharacter::GetAttackCooldownRemaining() const
 {
-	return FMath::Max(0.f, static_cast<float>(NextAttackServerTime - GetServerNow(GetWorld())));
+	return FMath::Max(0.f, static_cast<float>(NextAttackServerTime - TailChar_GetServerNow(GetWorld())));
 }
 
 void ATailCharacter::AuthOnHit(ATailCharacter* Attacker)
@@ -316,8 +316,8 @@ bool ATailCharacter::IsInvisible() const  { return Status && Status->HasStatus(E
 
 void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 {
-	auto Added   = [OldFlags, NewFlags](ETailStatus S) { return !HasFlag(OldFlags, S) && HasFlag(NewFlags, S); };
-	auto Removed = [OldFlags, NewFlags](ETailStatus S) { return HasFlag(OldFlags, S) && !HasFlag(NewFlags, S); };
+	auto Added   = [OldFlags, NewFlags](ETailStatus S) { return !TailChar_HasFlag(OldFlags, S) && TailChar_HasFlag(NewFlags, S); };
+	auto Removed = [OldFlags, NewFlags](ETailStatus S) { return TailChar_HasFlag(OldFlags, S) && !TailChar_HasFlag(NewFlags, S); };
 
 	// --- 수치 (서버만) ---
 	if (HasAuthority())
@@ -368,7 +368,7 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 	// --- 투명화: 남에게는 몸을 숨김. 본인은 원래 몸이 안 보이므로 영향 없음 ---
 	if (Added(ETailStatus::Invisible) || Removed(ETailStatus::Invisible))
 	{
-		GetMesh()->SetVisibility(!HasFlag(NewFlags, ETailStatus::Invisible), true);
+		GetMesh()->SetVisibility(!TailChar_HasFlag(NewFlags, ETailStatus::Invisible), true);
 		// TODO: 본인 화면 테두리 효과, 팔 머티리얼 반투명
 	}
 

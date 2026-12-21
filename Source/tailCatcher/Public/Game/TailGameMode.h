@@ -25,6 +25,7 @@ public:
 
 	/** 로비에서 호스트가 시작 버튼을 누르면 호출 */
 	UFUNCTION(BlueprintCallable, Category = "Tail") void StartTailMatch();
+	UFUNCTION(BlueprintPure, Category = "Tail") bool IsMatchInProgress() const;
 
 	// ===== 판정 =====
 	/** 근접 타격과 바나나 명중이 모두 여기로 온다 */

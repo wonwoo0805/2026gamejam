@@ -23,7 +23,7 @@ void AVendingMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AVendingMachine, RefillEndServerTime);
 }
 
-static double GetServerNow(const UWorld* World)
+static double Vending_GetServerNow(const UWorld* World)
 {
 	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 	return GS ? GS->GetServerWorldTimeSeconds() : 0.0;
@@ -31,7 +31,7 @@ static double GetServerNow(const UWorld* World)
 
 bool AVendingMachine::IsReady() const
 {
-	return !IsInUse() && GetServerNow(GetWorld()) >= RefillEndServerTime;
+	return !IsInUse() && Vending_GetServerNow(GetWorld()) >= RefillEndServerTime;
 }
 
 float AVendingMachine::GetRefillProgress() const
@@ -58,7 +58,7 @@ UItemDefinition* AVendingMachine::AuthCompleteUse(ATailCharacter* User)
 {
 	if (!HasAuthority() || CurrentUser != User) return nullptr;
 	CurrentUser = nullptr;
-	RefillEndServerTime = GetServerNow(GetWorld()) + 30.0; // TODO: Config->VendingRefillTime
+	RefillEndServerTime = Vending_GetServerNow(GetWorld()) + 30.0; // TODO: Config->VendingRefillTime
 	OnRep_CurrentUser();
 	Multicast_PlayDispense();
 	return RollItem();

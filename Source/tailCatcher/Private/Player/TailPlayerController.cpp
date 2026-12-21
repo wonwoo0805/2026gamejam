@@ -1,6 +1,7 @@
 #include "Player/TailPlayerController.h"
 #include "Character/TailCharacter.h"
 #include "World/VendingMachine.h"
+#include "Game/TailGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
@@ -28,6 +29,7 @@ void ATailPlayerController::SetupInputComponent()
 	if (Item1Action)    EIC->BindAction(Item1Action, ETriggerEvent::Started, this, &ATailPlayerController::HandleItem1);
 	if (Item2Action)    EIC->BindAction(Item2Action, ETriggerEvent::Started, this, &ATailPlayerController::HandleItem2);
 	if (InteractAction) EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ATailPlayerController::HandleInteract);
+	if (DebugStartAction) EIC->BindAction(DebugStartAction, ETriggerEvent::Started, this, &ATailPlayerController::HandleDebugStart);
 }
 
 ATailCharacter* ATailPlayerController::GetTailCharacter() const
@@ -86,4 +88,19 @@ AActor* ATailPlayerController::TraceAimActor(float MaxDistance) const
 {
 	// TODO: 카메라에서 라인 트레이스, ATailCharacter면 반환
 	return nullptr;
+}
+
+void ATailPlayerController::HandleDebugStart(const FInputActionValue& Value)
+{
+	Server_RequestStartMatch();
+}
+
+void ATailPlayerController::Server_RequestStartMatch_Implementation()
+{
+	// 서버에서 IsLocalController()가 true인 PC = 리슨 서버 호스트
+	if (!IsLocalController()) return;
+	if (ATailGameMode* GM = GetWorld()->GetAuthGameMode<ATailGameMode>())
+	{
+		GM->StartTailMatch();
+	}
 }
