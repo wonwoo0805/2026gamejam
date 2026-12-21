@@ -5,9 +5,11 @@
 #include "GameFramework/GameStateBase.h"
 #include "Core/TailTypes.h"
 #include "TailGameState.generated.h"
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTailChainOrderChanged);
 
 class ATailPlayerState;
 class UItemDefinition;
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnTailCatch, ATailPlayerState*, Attacker, ATailPlayerState*, Victim, float, Amount, bool, bCorrectTarget);
 
 UCLASS()
 class TAILCATCHER_API ATailGameState : public AGameStateBase
@@ -38,6 +40,13 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Tail") TArray<int32> Rankings;
 
+	/** UI용 꼬리 순서. 탈락자도 자리에 남음 */
+	UPROPERTY(ReplicatedUsing = OnRep_ChainOrder, BlueprintReadOnly, Category = "Tail") TArray<TObjectPtr<ATailPlayerState>> ChainOrder;
+	UPROPERTY(BlueprintAssignable) FOnTailChainOrderChanged OnChainOrderChanged;
+	void AuthSetChainOrder(const TArray<TObjectPtr<ATailPlayerState>>& NewOrder);
+
+	UPROPERTY(BlueprintAssignable) FOnTailCatch OnCatchEvent;
+
 protected:
 	UFUNCTION(BlueprintImplementableEvent) void OnCatch(ATailPlayerState* Attacker, ATailPlayerState* Victim, float Amount, bool bCorrectTarget);
 	UFUNCTION(BlueprintImplementableEvent) void OnEliminated(ATailPlayerState* Eliminated);
@@ -47,4 +56,6 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_MatchPhase) ETailMatchPhase MatchPhase = ETailMatchPhase::Lobby;
 	UPROPERTY(Replicated) double PhaseEndServerTime = 0.0;
+
+	UFUNCTION() void OnRep_ChainOrder();
 };
