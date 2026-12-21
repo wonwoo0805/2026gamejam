@@ -88,4 +88,7 @@ protected:
 	int32 NextTailNumber = 0;
 	FTimerHandle CountdownTimer;
 	FTimerHandle EliminationCheckTimer;
+
+	UPROPERTY() TArray<TObjectPtr<ATailPlayerState>> DisplayOrder;
+	void PushDisplayOrder();
 };
