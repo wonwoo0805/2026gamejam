@@ -6,22 +6,13 @@
 #include "Game/TailGameState.h"
 #include "Core/TailGameConfig.h"
 #include "Player/TailPlayerState.h"
-#include "Components/StaticMeshComponent.h"
-#include "Components/SphereComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
 
 AVendingMachine::AVendingMachine()
 {
 	bReplicates = true;
-	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/phbpsb/Vending_Machine/VendingMachine.VendingMachine"));
-	if (Model.Succeeded()) Mesh->SetStaticMesh(Model.Object);
-	InteractSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractSphere"));
-	InteractSphere->SetupAttachment(Mesh);
-	InteractSphere->SetSphereRadius(200.f);
-	InteractSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
 void AVendingMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

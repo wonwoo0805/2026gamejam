@@ -6,7 +6,6 @@
 #include "Character/TailStatsComponent.h"
 #include "Character/TailStatusComponent.h"
 #include "AI/TailAIController.h"
-#include "World/VendingMachine.h"
 #include "UI/TailHUD.h"
 #include "TimerManager.h"
 #include "Core/TailGameConfig.h"
@@ -24,7 +23,6 @@ ATailGameMode::ATailGameMode()
 	PlayerStateClass = ATailPlayerState::StaticClass();
 	GameStateClass = ATailGameState::StaticClass();
 	HUDClass = ATailHUD::StaticClass();
-	VendingMachineClass = AVendingMachine::StaticClass();
 	Config = CreateDefaultSubobject<UTailGameConfig>(TEXT("DefaultConfig"));
 	BotControllerClass = ATailAIController::StaticClass();
 	BotPawnClass = ATailCharacter::StaticClass();
@@ -88,7 +86,6 @@ void ATailGameMode::StartTailMatch()
 		Chain.Reset();
 		return;
 	}
-	SpawnVendingMachines();
 	BeginCountdown();
 }
 
@@ -280,36 +277,6 @@ ATailAIController* ATailGameMode::SpawnBot()
 	return AI;
 }
 
-void ATailGameMode::SpawnVendingMachines()
-{
-	if (!VendingMachineClass) return;
-
-	// 맵에 TargetPoint 등을 놓고 Actor Tags에 VendingSpawnTag(기본 "VendingSpawn")를 붙여 둔다
-	TArray<AActor*> Points;
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-	{
-		if (It->ActorHasTag(VendingSpawnTag)) Points.Add(*It);
-	}
-	// 기존 Backroom 맵은 자판기 지점에 VendingSpot 태그를 사용한다.
-	if (Points.IsEmpty() && VendingSpawnTag == FName(TEXT("VendingSpawn")))
-	{
-		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-		{
-			if (It->ActorHasTag(TEXT("VendingSpot"))) Points.Add(*It);
-		}
-	}
-	for (int32 i = Points.Num() - 1; i > 0; --i)
-	{
-		Points.Swap(i, FMath::RandRange(0, i));
-	}
-
-	const int32 Count = FMath::Min(Points.Num(), Config ? Config->VendingMachineCount : 6);
-	for (int32 i = 0; i < Count; ++i)
-	{
-		GetWorld()->SpawnActor<AVendingMachine>(VendingMachineClass, Points[i]->GetActorTransform());
-	}
-}
-
 void ATailGameMode::InitPlayersForMatch()
 {
 	const float StartTime = Config ? Config->StartingTime : 120.f;
@@ -381,6 +348,7 @@ void ATailGameMode::BeginPlaying()
 		if (PS) PS->AuthSetRemainingTime(PS->GetRemainingTime(), true);
 	}
 	GetWorldTimerManager().SetTimer(EliminationCheckTimer, this, &ATailGameMode::CheckEliminations, 0.1f, true);
+	OnTailMatchStarted();
 	UE_LOG(LogTail, Log, TEXT("경기 시작"));
 }
 
@@ -461,6 +429,7 @@ void ATailGameMode::EndTailMatch(ATailPlayerState* Winner)
 			Algo::Reverse(GS->Rankings);
 		}
 		GS->AuthSetMatchPhase(ETailMatchPhase::Ended, 10.f);
+		OnTailMatchEnded();
 		GS->Multicast_OnMatchEnded(Winner);
 		GetWorldTimerManager().SetTimer(ReturnTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 		{

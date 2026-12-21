@@ -16,7 +16,7 @@
 #include "Items/ItemDefinition.h"
 #include "World/VendingMachine.h"
 
-// Run in a fresh standalone game with ?game=/Script/tailCatcher.TailGameMode.
+// Run in a fresh standalone Level_Backroom with its default Blueprint game mode.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTailMatchTest, "TailCatcher.Match.Rules",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
@@ -44,7 +44,7 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	{
 		int32 Machines = 0;
 		for (TActorIterator<AVendingMachine> It(World); It; ++It) ++Machines;
-		TestEqual(TEXT("Backroom vending machines"), Machines, 6);
+		TestEqual(TEXT("No immediate vending spawn before the Blueprint timer"), Machines, 0);
 	}
 	APlayerController* PC = World->GetFirstPlayerController();
 	TestTrue(TEXT("HUD assigned"), PC && Cast<ATailHUD>(PC->GetHUD()) != nullptr);
@@ -83,7 +83,11 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Counter stun"), Attacker->IsStunned());
 	Attacker->GetStatus()->AuthRemoveStatus(ETailStatus::Stunned);
 
-	AVendingMachine* Machine = World->SpawnActor<AVendingMachine>(Attacker->GetActorLocation(), FRotator::ZeroRotator);
+	UClass* MachineClass = LoadClass<AVendingMachine>(nullptr, TEXT("/Game/NA/BP_Vending.BP_Vending_C"));
+	if (!TestNotNull(TEXT("Vending Blueprint"), MachineClass)) return false;
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AVendingMachine* Machine = World->SpawnActor<AVendingMachine>(MachineClass, Attacker->GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
 	if (!TestNotNull(TEXT("Spawn vending"), Machine)) return false;
 	TestTrue(TEXT("Begin vending"), Attacker->TryStartVending(Machine));
 	TestFalse(TEXT("Busy"), Machine->IsReady());
