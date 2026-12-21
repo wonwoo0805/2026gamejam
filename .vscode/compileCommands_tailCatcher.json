@@ -1,0 +1,266 @@
+[
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\AI\\TailAIController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Character\\TailCharacter.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Character\\TailStatsComponent.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Character\\TailStatusComponent.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Game\\TailGameMode.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Game\\TailGameState.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Player\\TailPlayerController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\Player\\TailPlayerState.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\World\\BananaProjectile.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Private\\World\\VendingMachine.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Horror\\HorrorCharacter.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Horror\\HorrorGameMode.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Horror\\HorrorPlayerController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Horror\\UI\\HorrorUI.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\AI\\EnvQueryContext_Target.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\AI\\ShooterAIController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\AI\\ShooterNPC.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\AI\\ShooterNPCSpawner.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\AI\\ShooterStateTreeUtility.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\ShooterCharacter.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\ShooterGameMode.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\ShooterPlayerController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\UI\\ShooterBulletCounterUI.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\UI\\ShooterUI.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\Weapons\\ShooterPickup.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\Weapons\\ShooterProjectile.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\Weapons\\ShooterWeapon.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\Variant_Shooter\\Weapons\\ShooterWeaponHolder.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\tailCatcher.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\tailCatcherCameraManager.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\tailCatcherCharacter.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\tailCatcherGameMode.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	},
+	{
+		"file": "D:\\UnrealProjectsGit\\2026gamejam\\Source\\tailCatcher\\tailCatcherPlayerController.cpp",
+		"arguments": [
+			"C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
+			"@D:\\UnrealProjectsGit\\2026gamejam\\.vscode\\compileCommands_tailCatcher\\tailCatcher.0.rsp"
+		],
+		"directory": "D:\\EpicGames\\UE_5.8\\Engine\\Source"
+	}
+]
