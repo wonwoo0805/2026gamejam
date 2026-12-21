@@ -13,7 +13,8 @@ class UStaticMesh;
 UENUM(BlueprintType)
 enum class ETailItem : uint8
 {
-	Fluid, Teleport, Wadadak, Banana, Reverse, Shuffle, Chocolate, Counter, Disguise, RevealTarget, Invisible, Grapple, Custom
+	Fluid, Teleport, Wadadak, Banana, Reverse, Shuffle, Chocolate, Counter, Disguise, RevealTarget, Invisible,
+	Custom = 12 // 기존 에셋의 열거형 값 유지
 };
 
 UCLASS(BlueprintType)
