@@ -138,6 +138,10 @@ void ATailGameMode::ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victi
 	else
 	{
 		Moved = TransferTime(AttackerPS, VictimPS, Attacker->GetStats()->GetStat(ETailStat::PenaltyAmount), ETimeChangeReason::Penalty);
+		if (ATailAIController* BotAI = Cast<ATailAIController>(Attacker->GetController()))
+		{
+			BotAI->NotifyWrongTarget(Victim);
+		}
 	}
 
 	// 4) 맞은 사람: 피격 가속, 뽑기/캐스팅 취소

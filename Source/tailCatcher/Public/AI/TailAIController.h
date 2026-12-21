@@ -1,4 +1,3 @@
-// TailAIController.h - 봇. 같은 ATailCharacter를 조종하고 Try* 함수를 직접 호출한다.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,34 +14,41 @@ class TAILCATCHER_API ATailAIController : public AAIController
 	GENERATED_BODY()
 
 public:
-	/** 생성자에서 반드시 bWantsPlayerState = true (없으면 꼬리 순서에 못 들어감) */
 	ATailAIController();
 
-	// ===== StateTree/BT 태스크가 쓰는 질의 =====
 	UFUNCTION(BlueprintPure, Category = "Tail|AI") ATailCharacter* GetTailCharacter() const;
 	UFUNCTION(BlueprintPure, Category = "Tail|AI") ATailPlayerState* GetMyTarget() const;
-	/** GameMode::GetChaserOf 래핑 */
 	UFUNCTION(BlueprintPure, Category = "Tail|AI") ATailPlayerState* GetMyChaser() const;
-	/** 추격자가 DangerRadius 안에 있고 시야에 보이면 true (난이도 조절 지점) */
-	UFUNCTION(BlueprintPure, Category = "Tail|AI") bool IsChaserNear() const;
 	UFUNCTION(BlueprintPure, Category = "Tail|AI") AVendingMachine* FindNearestReadyVending() const;
 
-	// ===== 행동 래퍼 (일부러 오차와 반응 지연을 넣는 곳) =====
-	UFUNCTION(BlueprintCallable, Category = "Tail|AI") bool BotAttackTarget();
-	UFUNCTION(BlueprintCallable, Category = "Tail|AI") bool BotUseItem(int32 SlotIndex);
 	UFUNCTION(BlueprintCallable, Category = "Tail|AI") bool BotStartVending(AVendingMachine* Machine);
 	UFUNCTION(BlueprintCallable, Category = "Tail|AI") void BotCancelVending();
 
 	ATailCharacter* FindVisibleTarget(float Range) const;
 	ATailCharacter* FindThreat(float Range) const;
+	bool TryAttackIfInRange(AActor* Target);
 	bool UseItemOn(int32 Slot, AActor* Target);
-
+	void NotifyWrongTarget(const AActor* WrongActor);
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") TObjectPtr<class UBehaviorTree> BehaviorTree;
 	virtual void OnPossess(APawn* InPawn) override;
+	virtual void OnUnPossess() override;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float DangerRadius = 800.f;
-	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float ReactionDelay = 0.4f;
-	/** 조준 오차 (도). 커질수록 헛스윙과 오타격 증가 */
-	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float AimErrorDegrees = 8.f;
+	// 이 거리 안에 추격자가 들어오면 이동 방향 무시하고 무조건 위협 처리
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float CloseThreatRange = 350.f;
+	// 시야에서 놓쳐도 기억을 유지하는 시간 (초)
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float TargetMemoryDuration = 2.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float ThreatMemoryDuration = 1.5f;
+	// 공격 조준 오차 (도)
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float AimErrorDegrees = 12.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float WrongTargetIgnoreDuration = 6.f;
+private:
+	mutable TWeakObjectPtr<ATailCharacter> CachedTarget;
+	mutable double CachedTargetTime = -100.0;
+
+	mutable TWeakObjectPtr<ATailCharacter> CachedChaser;
+	mutable double CachedChaserTime = -100.0;
+
+	mutable TWeakObjectPtr<const ATailPlayerState> LastTargetPS;
+	mutable TMap<TWeakObjectPtr<const AActor>, double> IgnoredTargets;
 };
