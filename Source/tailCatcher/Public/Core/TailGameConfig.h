@@ -32,7 +32,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Vending") float VendingChannelTime = 10.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Vending") float VendingRefillTime = 30.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Vending") float VendingInteractRadius = 200.f;
-	UPROPERTY(EditDefaultsOnly, Category = "Vending") int32 VendingMachineCount = 6;
 	UPROPERTY(EditDefaultsOnly, Category = "Vending") TArray<TObjectPtr<UItemDefinition>> ItemPool;
 
 	// --- 매치 ---
