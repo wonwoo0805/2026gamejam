@@ -21,7 +21,8 @@ public class tailCatcher : ModuleRules
 			"Slate",
 			"GameplayTasks",
 			"NavigationSystem",
-            "SlateCore"
+			"SlateCore",
+            "Slate"
         });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

@@ -84,6 +84,7 @@ void ATailGameState::Multicast_OnCatch_Implementation(ATailPlayerState* Attacker
 		? FString::Printf(TEXT("%s 가 %s 를 잡음: %.0f초 빼앗음"), *A, *V, Amount)
 		: FString::Printf(TEXT("%s 가 %s 를 잘못 침: 패널티 %.0f초"), *A, *V, Amount),
 		bCorrectTarget ? FColor::Green : FColor::Red);
+	OnCatchEvent.Broadcast(Attacker, Victim, Amount, bCorrectTarget);
 }
 
 void ATailGameState::Multicast_OnEliminated_Implementation(ATailPlayerState* Eliminated)
