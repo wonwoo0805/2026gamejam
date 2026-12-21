@@ -407,9 +407,12 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 		else GetCharacterMovement()->SetDefaultMovementMode();
 	}
 
-	// --- 유체화: 다른 플레이어와 부딪히지 않음 ---
-	if (Added(ETailStatus::Fluid))   GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-	if (Removed(ETailStatus::Fluid)) GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	// --- 유체화 & 피격 가속: 좁은 문 길막 방지용 플레이어 통과 ---
+	if (Added(ETailStatus::Fluid) || Removed(ETailStatus::Fluid) || Added(ETailStatus::HitBoost) || Removed(ETailStatus::HitBoost))
+	{
+		const bool bPassThrough = TailChar_HasFlag(NewFlags, ETailStatus::Fluid) || TailChar_HasFlag(NewFlags, ETailStatus::HitBoost);
+		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, bPassThrough ? ECR_Overlap : ECR_Block);
+	}
 
 	// --- 투명화: 남에게는 몸을 숨김. 본인은 원래 몸이 안 보이므로 영향 없음 ---
 	if (Added(ETailStatus::Invisible) || Removed(ETailStatus::Invisible))

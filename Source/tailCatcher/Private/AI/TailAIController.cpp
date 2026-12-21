@@ -52,6 +52,19 @@ ATailCharacter* ATailAIController::FindVisibleTarget(float Range) const
 
 	const double Now = GetWorld()->GetTimeSeconds();
 
+	// 타겟이 바뀌면(셔플/리버스/탈락) 오타격 블랙리스트 초기화
+	if (LastTargetPS.Get() != Target)
+	{
+		IgnoredTargets.Reset();
+		LastTargetPS = Target;
+	}
+
+	auto IsIgnored = [&](const AActor* Actor)
+	{
+		const double* Until = IgnoredTargets.Find(TWeakObjectPtr<const AActor>(Actor));
+		return Until && Now < *Until;
+	};
+
 	// 눈깔사탕(목표 위치 보기)이 켜져 있으면 벽 너머라도 바로 추적
 	if (const ATailPlayerState* Revealed = SelfChar->GetRevealedTarget())
 	{
@@ -75,7 +88,7 @@ ATailCharacter* ATailAIController::FindVisibleTarget(float Range) const
 	for (ATailPlayerState* PS : GM->GetAlivePlayers())
 	{
 		ATailCharacter* Candidate = Cast<ATailCharacter>(PS->GetPawn());
-		if (!Candidate || Candidate == SelfChar || Candidate->IsInvisible() || PS->GetDisplayColor() != Target->GetTrueColor())
+		if (!Candidate || Candidate == SelfChar || Candidate->IsInvisible() || IsIgnored(Candidate) || PS->GetDisplayColor() != Target->GetTrueColor())
 		{
 			continue;
 		}
@@ -100,6 +113,7 @@ ATailCharacter* ATailAIController::FindVisibleTarget(float Range) const
 		ATailCharacter* Remembered = CachedTarget.Get();
 		const ATailPlayerState* RemPS = Remembered->GetTailPlayerState();
 		if (RemPS && RemPS->IsAlive() && !Remembered->IsInvisible()
+			&& !IsIgnored(Remembered)
 			&& RemPS->GetDisplayColor() == Target->GetTrueColor()
 			&& SelfChar->GetDistanceTo(Remembered) <= Range * 1.25f)
 		{
@@ -110,6 +124,7 @@ ATailCharacter* ATailAIController::FindVisibleTarget(float Range) const
 	CachedTarget.Reset();
 	return nullptr;
 }
+
 
 ATailCharacter* ATailAIController::FindThreat(float Range) const
 {
@@ -202,4 +217,14 @@ bool ATailAIController::BotStartVending(AVendingMachine* Machine)
 void ATailAIController::BotCancelVending()
 {
 	if (ATailCharacter* C = GetTailCharacter()) C->CancelVending();
+}
+
+void ATailAIController::NotifyWrongTarget(const AActor* WrongActor)
+{
+	if (!WrongActor || !GetWorld()) return;
+	IgnoredTargets.Add(WrongActor, GetWorld()->GetTimeSeconds() + WrongTargetIgnoreDuration);
+	if (CachedTarget == WrongActor)
+	{
+		CachedTarget.Reset();
+	}
 }

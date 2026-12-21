@@ -161,9 +161,11 @@ float UBTService_EvaluateActions::CalcVendingScore(const APawn* SelfPawn, const 
 	if (bInventoryFull || !Vending || RemainingTime <= MinTimeForVending) return 0.f;
 	if (FleeScore > 0.5f) return 0.f;
 
-	const float TimeFactor = FMath::Clamp((RemainingTime - MinTimeForVending) / 60.f, 0.f, 1.f) * 0.5f;
 	const float Dist = FVector::Dist(SelfPawn->GetActorLocation(), Vending->GetActorLocation());
-	const float DistFactor = (1.f - FMath::Clamp(Dist / SightRange, 0.f, 1.f)) * 0.25f;
+	if (Dist > SightRange * 0.7f) return 0.f; // 근처에 자판기 보일 때만 뽑기 고려
+
+	const float TimeFactor = FMath::Clamp((RemainingTime - MinTimeForVending) / 60.f, 0.f, 1.f) * 0.45f;
+	const float DistFactor = (1.f - FMath::Clamp(Dist / (SightRange * 0.7f), 0.f, 1.f)) * 0.25f;
 
 	return TimeFactor + DistFactor;
 }

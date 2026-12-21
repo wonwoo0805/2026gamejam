@@ -28,7 +28,7 @@ public:
 	ATailCharacter* FindThreat(float Range) const;
 	bool TryAttackIfInRange(AActor* Target);
 	bool UseItemOn(int32 Slot, AActor* Target);
-
+	void NotifyWrongTarget(const AActor* WrongActor);
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") TObjectPtr<class UBehaviorTree> BehaviorTree;
 	virtual void OnPossess(APawn* InPawn) override;
@@ -41,11 +41,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float ThreatMemoryDuration = 1.5f;
 	// 공격 조준 오차 (도)
 	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float AimErrorDegrees = 12.f;
-
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float WrongTargetIgnoreDuration = 6.f;
 private:
 	mutable TWeakObjectPtr<ATailCharacter> CachedTarget;
 	mutable double CachedTargetTime = -100.0;
 
 	mutable TWeakObjectPtr<ATailCharacter> CachedChaser;
 	mutable double CachedChaserTime = -100.0;
+
+	mutable TWeakObjectPtr<const ATailPlayerState> LastTargetPS;
+	mutable TMap<TWeakObjectPtr<const AActor>, double> IgnoredTargets;
 };
