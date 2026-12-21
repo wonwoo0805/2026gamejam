@@ -86,6 +86,12 @@ protected:
 
 	void OnVendingComplete();
 	void OnItemCastComplete();
+	/** 캐스팅 중단 (피격, 스턴). 아이템은 슬롯에 그대로 남는다 */
+	void CancelItemCast();
+	/** 아이템 효과 실행 후 슬롯 비우기 */
+	void ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor* TargetActor);
+	/** 서버에서만 유효. GameMode의 Config */
+	const class UTailGameConfig* GetTailConfig() const;
 
 	// --- 컴포넌트 ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components") TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -97,6 +103,10 @@ protected:
 
 	/** 색을 넣을 머티리얼 파라미터 이름 */
 	UPROPERTY(EditDefaultsOnly, Category = "Tail") FName ColorParameterName = TEXT("BodyColor");
+	/** F 키로 자판기를 찾는 거리 (클라이언트에서도 써야 해서 Config가 아닌 캐릭터에 둠) */
+	UPROPERTY(EditDefaultsOnly, Category = "Tail") float VendingInteractRange = 250.f;
+	/** 클라이언트가 보낸 조준 방향이 컨트롤 회전과 이 각도 이상 다르면 거부 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tail") float MaxAimErrorDegrees = 30.f;
 
 	// --- 서버 상태 ---
 	/** 다음 공격 가능 시각. 쿨타임 UI용으로 본인에게만 복제 */
@@ -112,4 +122,5 @@ protected:
 
 	/** 피격 가속 이속 수정치 핸들 */
 	int32 HitBoostModifierHandle = 0;
+	int32 FluidModifierHandle = 0;
 };
