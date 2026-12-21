@@ -6,18 +6,14 @@
 #include "Game/TailGameMode.h"
 #include "NavigationSystem.h"
 #include "Player/TailPlayerState.h"
-#include "TimerManager.h"
 #include "World/BananaProjectile.h"
 
 bool UTailBuiltinEffect::CanExecute_Implementation(const FItemContext& Context) const
 {
 	if (!Context.User || !Context.GameMode || !Context.Definition || !Context.User->HasAuthority()) return false;
-	const ATailCharacter* Target = Cast<ATailCharacter>(Context.TargetActor);
 	switch (Context.Definition->Kind)
 	{
 	case ETailItem::Custom: return false;
-	case ETailItem::Grapple:
-		return Target && Target != Context.User && Target->GetTailPlayerState() && Target->GetTailPlayerState()->IsAlive();
 	case ETailItem::RevealTarget: return Context.User->GetTailPlayerState()->GetTargetPlayerState() != nullptr;
 	case ETailItem::Teleport: return UNavigationSystemV1::GetCurrent(Context.User->GetWorld()) != nullptr;
 	default: return true;
@@ -118,14 +114,6 @@ void UTailBuiltinEffect::Execute_Implementation(const FItemContext& Context)
 	case ETailItem::RevealTarget:
 		if (User->IsPlayerControlled()) User->Client_RevealTarget(PS->GetTargetPlayerState(), Duration);
 		break;
-	case ETailItem::Grapple:
-	{
-		const FVector Offset = Context.TargetActor->GetActorLocation() - User->GetActorLocation();
-		const float FlightTime = FMath::Clamp(float(Offset.Size() / 1800.), 0.15f, 0.8f);
-		User->LaunchCharacter(Offset / FlightTime - FVector::UpVector * (0.5f * World->GetGravityZ() * FlightTime), true, true);
-		if (User->IsPlayerControlled()) User->Client_PlayTeleportFade();
-		break;
-	}
 	default: break;
 	}
 }

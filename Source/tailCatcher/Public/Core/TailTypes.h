@@ -48,7 +48,7 @@ enum class EItemTargeting : uint8
 {
 	Self,          // 조준 불필요
 	AimDirection,  // 카메라 방향 (바나나)
-	AimActor       // 크로스헤어에 걸린 플레이어 (그래플링 훅)
+	AimActor       // 크로스헤어에 걸린 플레이어
 };
 
 /** 서버 전용: 시간이 걸린 상태 하나 */
