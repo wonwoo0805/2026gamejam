@@ -1,5 +1,5 @@
 // ItemEffect.h - 아이템의 실제 동작. 서버에서만 생성, 실행된다.
-// 기본 12종은 UTailBuiltinEffect가 처리하며 별도 효과는 이 클래스를 상속해 추가한다.
+// 기본 아이템은 UTailBuiltinEffect가 처리하며 별도 효과는 이 클래스를 상속해 추가한다.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,7 +31,7 @@ public:
 	/** 성공한 경우에만 캐릭터가 인벤토리에서 아이템을 제거한다. */
 	virtual bool TryExecute(const FItemContext& Context);
 
-	/** 사용 전 검사 (예: 그래플링 훅은 TargetActor가 사거리 안의 생존자여야 함). false면 아이템을 소모하지 않음 */
+	/** 사용 전 검사. false면 아이템을 소모하지 않음 */
 	UFUNCTION(BlueprintNativeEvent, Category = "Tail|Item") bool CanExecute(const FItemContext& Context) const;
 	virtual bool CanExecute_Implementation(const FItemContext& Context) const { return true; }
 

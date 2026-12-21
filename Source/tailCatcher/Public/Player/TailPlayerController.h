@@ -41,7 +41,7 @@ protected:
 	void HandleDebugStart(const FInputActionValue& Value); // P: 경기 시작 (호스트 전용)
 
 	void UseItemSlot(int32 SlotIndex);
-	/** 크로스헤어에 걸린 플레이어 (그래플링 훅 등 AimActor 아이템용) */
+	/** 크로스헤어에 걸린 플레이어 (AimActor 아이템용) */
 	AActor* TraceAimActor(float MaxDistance) const;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputMappingContext> DefaultMappingContext;

@@ -40,7 +40,13 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	Config->CountdownTime = Countdown;
 	const auto Players = GM->GetAlivePlayers();
 	if (!TestEqual(TEXT("Bot fill"), Players.Num(), 4)) return false;
-	if (!TestEqual(TEXT("Default items"), GS->DefaultItems.Num(), 12)) return false;
+	if (!TestEqual(TEXT("Default items"), GS->DefaultItems.Num(), 11)) return false;
+	TMap<ETailItem, UItemDefinition*> Items;
+	for (UItemDefinition* Item : GS->DefaultItems)
+	{
+		if (Item) Items.Add(Item->Kind, Item);
+	}
+	if (!TestEqual(TEXT("Unique item kinds"), Items.Num(), GS->DefaultItems.Num())) return false;
 	if (World->GetMapName().EndsWith(TEXT("Level_Backroom")))
 	{
 		int32 Machines = 0;
@@ -64,7 +70,8 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Can act"), Attacker->CanAct());
 	TestEqual(TEXT("Initial target"), A->GetTargetPlayerState(), B);
 	TestEqual(TEXT("Chaser"), GM->GetChaserOf(B), A);
-	GM->ReverseChain();
+	TestTrue(TEXT("Add reverse"), A->AuthAddItem(Items.FindRef(ETailItem::Reverse)));
+	TestTrue(TEXT("Use reverse"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
 	TestEqual(TEXT("Reverse"), A->GetTargetPlayerState(), D);
 	GM->ReverseChain();
 	const float Initial = Config->StartingTime;
@@ -84,7 +91,8 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	GM->ResolveCatch(Attacker, Victim);
 	TestEqual(TEXT("Invincibility"), A->GetRemainingTime(), Before);
 	Victim->GetStatus()->AuthRemoveStatus(ETailStatus::Invincible);
-	Victim->GetStatus()->AuthAddStatus(ETailStatus::Counter, 30.f);
+	TestTrue(TEXT("Add counter"), B->AuthAddItem(Items.FindRef(ETailItem::Counter)));
+	TestTrue(TEXT("Use counter"), Victim->TryUseItem(0, FVector::ForwardVector, nullptr));
 	GM->ResolveCatch(Attacker, Victim);
 	TestTrue(TEXT("Counter stun"), Attacker->IsStunned());
 	Attacker->GetStatus()->AuthRemoveStatus(ETailStatus::Stunned);
@@ -107,18 +115,20 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Refill started"), !Machine->IsReady() && Machine->GetRefillProgress() < 0.01f);
 		A->AuthRemoveItem(0);
 	}
-	TestTrue(TEXT("Add cast item"), A->AuthAddItem(GS->DefaultItems[1]));
+	UItemDefinition* Teleport = Items.FindRef(ETailItem::Teleport);
+	TestTrue(TEXT("Add cast item"), A->AuthAddItem(Teleport));
 	TestTrue(TEXT("Begin cast"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
 	Attacker->AuthOnHit(Victim, false);
-	TestTrue(TEXT("Interrupted cast keeps item"), !Attacker->IsCasting() && A->GetItemInSlot(0) == GS->DefaultItems[1]);
+	TestTrue(TEXT("Interrupted cast keeps item"), !Attacker->IsCasting() && A->GetItemInSlot(0) == Teleport);
 	A->AuthRemoveItem(0);
-	TestTrue(TEXT("Add item"), A->AuthAddItem(GS->DefaultItems[0]));
+	TestTrue(TEXT("Add fluid"), A->AuthAddItem(Items.FindRef(ETailItem::Fluid)));
 	TestTrue(TEXT("Use fluid"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
 	TestTrue(TEXT("Effect and consumption"), Attacker->IsInvincible() && !A->GetItemInSlot(0));
 
-	TestTrue(TEXT("Add grapple"), A->AuthAddItem(GS->DefaultItems.Last()));
-	TestFalse(TEXT("Reject missing grapple target"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
-	TestTrue(TEXT("Invalid target keeps item"), A->GetItemInSlot(0) == GS->DefaultItems.Last());
+	UItemDefinition* Banana = Items.FindRef(ETailItem::Banana);
+	TestTrue(TEXT("Add banana"), A->AuthAddItem(Banana));
+	TestFalse(TEXT("Reject missing throw direction"), Attacker->TryUseItem(0, FVector::ZeroVector, nullptr));
+	TestTrue(TEXT("Invalid aim keeps item"), A->GetItemInSlot(0) == Banana);
 
 	const float Left = B->GetRemainingTime();
 	TestEqual(TEXT("Bounded transfer"), GM->TransferTime(B, A, 1000.f), Left);

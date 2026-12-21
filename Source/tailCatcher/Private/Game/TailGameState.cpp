@@ -37,7 +37,6 @@ ATailGameState::ATailGameState()
 	Add(ETailItem::Disguise, TEXT("Disguise"), 10.f);
 	Add(ETailItem::RevealTarget, TEXT("RevealTarget"), 10.f);
 	Add(ETailItem::Invisible, TEXT("Invisible"), 5.f);
-	Add(ETailItem::Grapple, TEXT("Grapple"), 0.f, EItemTargeting::AimActor);
 }
 
 void ATailGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
