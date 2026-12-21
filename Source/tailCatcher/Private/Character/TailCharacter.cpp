@@ -5,6 +5,7 @@
 //  - 아이템: Server_UseItem -> TryUseItem -> (캐스팅 타이머) -> ExecuteItem -> UItemEffect::TryExecute
 //  - 상태:   StatusComponent 플래그 변경 -> HandleStatusChanged (서버/클라 모두에서 연출, 서버에서 수치)
 #include "Character/TailCharacter.h"
+#include "Audio/TailAudioSubsystem.h"
 #include "Character/TailStatsComponent.h"
 #include "Character/TailStatusComponent.h"
 #include "Core/TailGameConfig.h"
@@ -440,6 +441,10 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 	{
 		GetMesh()->SetVisibility(!TailChar_HasFlag(NewFlags, ETailStatus::Invisible), true);
 		FirstPersonArms->SetScalarParameterValueOnMaterials(TEXT("Opacity"), IsInvisible() ? 0.35f : 1.f);
+		if (Removed(ETailStatus::Invisible))
+		{
+			if (auto* Audio = UTailAudioSubsystem::Get(GetWorld())) Audio->PlayBuffEnd(ETailItem::Invisible, GetActorLocation());
+		}
 	}
 
 	OnStatusChanged.Broadcast(OldFlags, Status->GetStatusFlags());
@@ -488,17 +493,22 @@ void ATailCharacter::Client_PlayTeleportFade_Implementation()
 
 void ATailCharacter::PlayLocalAttack()
 {
+	if (auto* Audio = UTailAudioSubsystem::Get(GetWorld())) Audio->PlaySwing(GetActorLocation());
 	OnAttackPlayed();
 }
 
 void ATailCharacter::Multicast_PlayAttack_Implementation()
 {
 	// 입력한 플레이어는 이미 로컬에서 재생했다. 봇과 다른 플레이어의 공격만 표시한다.
-	if (!IsLocallyControlled() || !IsPlayerControlled()) OnAttackPlayed();
+	if (!IsLocallyControlled() || !IsPlayerControlled()) PlayLocalAttack();
 }
 
 void ATailCharacter::Multicast_PlayItem_Implementation(UItemDefinition* Item)
 {
+	if (Item)
+	{
+		if (auto* Audio = UTailAudioSubsystem::Get(GetWorld())) Audio->PlayItem(Item->Kind, GetActorLocation());
+	}
 	OnItemPlayed(Item);
 }
 

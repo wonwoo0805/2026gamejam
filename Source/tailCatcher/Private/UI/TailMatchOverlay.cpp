@@ -34,7 +34,7 @@ UTailMatchOverlay::UTailMatchOverlay(const FObjectInitializer& Initializer) : Su
 		TEXT("Clock"), TEXT("ClockAlert"), TEXT("Slash"), TEXT("SlashAlert"), TEXT("Alive"), TEXT("Target"),
 		TEXT("Slot"), TEXT("EmptySlot"), TEXT("Plus"), TEXT("Key1"), TEXT("Key2"), TEXT("Crosshair"), TEXT("Brackets"),
 		TEXT("Prompt"), TEXT("KeyF"), TEXT("DrawItem"), TEXT("Drawing"), TEXT("Refill"), TEXT("DrawFill"), TEXT("RefillFill"),
-		TEXT("Status"), TEXT("Shield"), TEXT("Stun"), TEXT("Ghost"), TEXT("Bolt"), TEXT("Sync"), TEXT("Eye"), TEXT("Aim"),
+		TEXT("Status"), TEXT("Shield"), TEXT("Stun"), TEXT("Ghost"), TEXT("Bolt"), TEXT("Eye"), TEXT("Aim"),
 		TEXT("Watch"), TEXT("Notice"), TEXT("Out"), TEXT("Swap"), TEXT("StartPlate"), TEXT("StartText"), TEXT("Countdown"),
 		TEXT("Hint"), TEXT("Award"), TEXT("RankTitle"), TEXT("Row"), TEXT("Colon")
 	};
@@ -47,14 +47,6 @@ UTailMatchOverlay::UTailMatchOverlay(const FObjectInitializer& Initializer) : Su
 		LoadBrush(FName(TEXT("Bib"), I + 1), FString::Printf(TEXT("/Game/TailUI/Textures/Bib%d"), I));
 		LoadBrush(FName(TEXT("Digit"), I + 1), FString::Printf(TEXT("/Game/TailUI/Textures/Digit%d"), I));
 	}
-
-	LoadBrush("Fluid", TEXT("/Game/phbpsb/item_image/energy_drink"));
-	LoadBrush("Wadadak", TEXT("/Game/phbpsb/item_image/wadadak_candy"));
-	LoadBrush("Banana", TEXT("/Game/phbpsb/item_image/banana"));
-	LoadBrush("Chocolate", TEXT("/Game/phbpsb/item_image/choco_bar"));
-	LoadBrush("Disguise", TEXT("/Game/phbpsb/item_image/rainbow_candy"));
-	LoadBrush("Reveal", TEXT("/Game/phbpsb/item_image/eye_candy"));
-	LoadBrush("Counter", TEXT("/Game/phbpsb/item_image/vomit_jelly"));
 }
 
 void UTailMatchOverlay::Notify(FName Icon, FString Label)
@@ -229,48 +221,20 @@ void UTailMatchOverlay::DrawInventory(TailUI::FPaint& P, const ATailPlayerState&
 		P.Image(Item ? "Slot" : "EmptySlot", Left, Top, 120, 120);
 		if (Item)
 		{
-			// An explicit data asset icon takes precedence over the built-in item art.
-			FName Icon;
-			const TCHAR* Label = nullptr;
-			switch (Item->Kind)
+			if (UTexture2D* Texture = Item->Icon)
 			{
-			case ETailItem::Fluid:        Icon = "Fluid";     Label = TEXT("유체화"); break;
-			case ETailItem::Wadadak:      Icon = "Wadadak";   Label = TEXT("와다닥"); break;
-			case ETailItem::Banana:       Icon = "Banana";    Label = TEXT("바나나"); break;
-			case ETailItem::Chocolate:    Icon = "Chocolate"; Label = TEXT("초콜릿"); break;
-			case ETailItem::Counter:      Icon = "Counter";   Label = TEXT("반격"); break;
-			case ETailItem::Disguise:     Icon = "Disguise";  Label = TEXT("위장"); break;
-			case ETailItem::RevealTarget: Icon = "Reveal";    Label = TEXT("목표 탐지"); break;
-			case ETailItem::Teleport:     Icon = "Bolt";      Label = TEXT("순간이동"); break;
-			case ETailItem::Reverse:      Icon = "Sync";      Label = TEXT("순서 반전"); break;
-			case ETailItem::Shuffle:                          Label = TEXT("순서 섞기"); break;
-			case ETailItem::Invisible:    Icon = "Ghost";     Label = TEXT("투명화"); break;
-			default: break;
-			}
-
-			const FSlateBrush* Brush = Art.Find(Icon);
-			FSlateBrush Override;
-			if (Item->Icon)
-			{
-				Override.DrawAs = ESlateBrushDrawType::Image;
-				Override.SetResourceObject(Item->Icon);
-				Brush = &Override;
-			}
-			const bool bSymbol = !Item->Icon && (Icon == "Bolt" || Icon == "Ghost" || Icon == "Sync");
-			if (Brush)
-			{
-				const UTexture2D* Texture = Cast<UTexture2D>(Brush->GetResourceObject());
-				const float Ratio = Texture ? float(Texture->GetSizeX()) / FMath::Max(Texture->GetSizeY(), 1) : 1.f;
-				const float Side = bSymbol ? 54 : 78;
-				const float W = Side * FMath::Min(1.f, Ratio);
-				const float H = Side / FMath::Max(1.f, Ratio);
-				P.Box(*Brush, Left + 61 - W / 2, Top + 47 - H / 2, W, H, bSymbol ? Ink : FLinearColor::White);
+				FSlateBrush Brush;
+				Brush.DrawAs = ESlateBrushDrawType::Image;
+				Brush.SetResourceObject(Texture);
+				const float Scale = 78.f / FMath::Max3(Texture->GetSizeX(), Texture->GetSizeY(), 1);
+				const float W = Texture->GetSizeX() * Scale;
+				const float H = Texture->GetSizeY() * Scale;
+				P.Box(Brush, Left + 61 - W / 2, Top + 47 - H / 2, W, H, FLinearColor::White);
 			}
 			else P.Text(TEXT("?"), Left + 61, Top + 46, 37, Ink, 64);
 
-			const FString Name = Label ? FString(Label) : Item->DisplayName.ToString();
 			P.Image("Hint", Left + 7, Top - 32, 108, 30);
-			P.Text(Name, Left + 61, Top - 17, 13, Cream, 92);
+			P.Text(Item->DisplayName.ToString(), Left + 61, Top - 17, 13, Cream, 92);
 		}
 		else P.Image("Plus", Left + 50, Top + 39, 22, 22);
 		P.Image(Index == 0 ? "Key1" : "Key2", Left + (Index == 0 ? 19 : 16.5f), Top + 84, Index == 0 ? 8.5f : 13.f, 17);

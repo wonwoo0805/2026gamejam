@@ -35,7 +35,7 @@ public:
 	// ===== 서버 전용 =====
 	void AuthResetInventory(int32 Slots);
 	void AuthInitIdentity(int32 InNumber, const FLinearColor& InColor);
-	/** GameMode::ModifyTime만 호출. 값을 다시 찍어 복제 */
+	/** GameMode에서만 호출. 값을 다시 찍어 복제 */
 	void AuthSetRemainingTime(float NewRemaining, bool bRunning);
 	void AuthSetTarget(ATailPlayerState* NewTarget);
 	void AuthSetAlive(bool bNewAlive);
@@ -55,6 +55,7 @@ public:
 
 protected:
 	FTimerHandle DisguiseTimer;
+	bool bWasDisguised = false;
 	// 리슨 서버 호스트에서는 OnRep이 자동 호출되지 않으므로 Auth 함수에서 직접 호출한다.
 	UFUNCTION() void OnRep_TimeSync();
 	UFUNCTION() void OnRep_Target();

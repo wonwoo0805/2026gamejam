@@ -82,17 +82,8 @@ void UTailBuiltinEffect::Execute_Implementation(const FItemContext& Context)
 		break;
 	}
 	case ETailItem::Wadadak:
-	{
-		TArray<ATailPlayerState*> Players = GM->GetAlivePlayers();
-		Players.RemoveAll([](ATailPlayerState* P) { return P->GetRemainingTime() <= 0.f; });
-		if (Players.IsEmpty()) return;
-		ATailPlayerState* Recipient = Players[FMath::RandHelper(Players.Num())];
-		for (ATailPlayerState* Donor : Players)
-		{
-			if (Donor != Recipient) GM->TransferTime(Donor, Recipient, 5.f, ETimeChangeReason::Item);
-		}
+		GM->ApplyWatchoki(User);
 		break;
-	}
 	case ETailItem::Banana:
 	{
 		FActorSpawnParameters Params;
