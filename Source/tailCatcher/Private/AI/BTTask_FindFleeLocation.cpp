@@ -7,7 +7,6 @@ UBTTask_FindFleeLocation::UBTTask_FindFleeLocation()
 {
 	NodeName = TEXT("Find Flee Location");
 
-	// 부모의 BlackboardKey는 결과 저장용(MoveLocation)
 	BlackboardKey.AddVectorFilter(this, GET_MEMBER_NAME_CHECKED(UBTTask_FindFleeLocation, BlackboardKey));
 	ChaserActorKey.AddObjectFilter(this, GET_MEMBER_NAME_CHECKED(UBTTask_FindFleeLocation, ChaserActorKey), AActor::StaticClass());
 }
@@ -36,15 +35,16 @@ EBTNodeResult::Type UBTTask_FindFleeLocation::ExecuteTask(UBehaviorTreeComponent
 	if (!NavSys) return EBTNodeResult::Failed;
 
 	const FVector SelfLoc = SelfPawn->GetActorLocation();
-	FVector AwayDir = SelfLoc - Chaser->GetActorLocation();
+	const FVector ChaserLoc = Chaser->GetActorLocation();
+	FVector AwayDir = SelfLoc - ChaserLoc;
 	AwayDir.Z = 0.f;
 	if (!AwayDir.Normalize())
 	{
 		AwayDir = -SelfPawn->GetActorForwardVector();
 	}
 
-	// 정면이 벽이면 좌우로 각도를 틀어가며 도망 지점 탐색
-	const float TestAngles[] = { 0.f, 60.f, -60.f, 110.f, -110.f };
+	const float CurrentDistToChaser = FVector::Dist2D(SelfLoc, ChaserLoc);
+	const float TestAngles[] = { 0.f, 45.f, -45.f, 90.f, -90.f, 130.f, -130.f };
 	FNavLocation NavLoc;
 
 	for (float Angle : TestAngles)
@@ -54,8 +54,9 @@ EBTNodeResult::Type UBTTask_FindFleeLocation::ExecuteTask(UBehaviorTreeComponent
 
 		if (NavSys->GetRandomPointInNavigableRadius(TargetOrigin, SearchRadius, NavLoc))
 		{
-			// 구석에 끼어서 제자리 찍는 상황 방지
-			if (FVector::Dist2D(SelfLoc, NavLoc.Location) > 150.f)
+			const bool bFarEnough = FVector::Dist2D(SelfLoc, NavLoc.Location) > 250.f;
+			const bool bMovingAway = FVector::Dist2D(ChaserLoc, NavLoc.Location) > CurrentDistToChaser;
+			if (bFarEnough && bMovingAway)
 			{
 				BB->SetValueAsVector(GetSelectedBlackboardKey(), NavLoc.Location);
 				return EBTNodeResult::Succeeded;
@@ -63,7 +64,6 @@ EBTNodeResult::Type UBTTask_FindFleeLocation::ExecuteTask(UBehaviorTreeComponent
 		}
 	}
 
-	// 완전 구석에 몰렸으면 현재 위치 기준 도달 가능한 아무 곳으로라도 탈출
 	if (NavSys->GetRandomReachablePointInRadius(SelfLoc, FleeDistance, NavLoc))
 	{
 		BB->SetValueAsVector(GetSelectedBlackboardKey(), NavLoc.Location);

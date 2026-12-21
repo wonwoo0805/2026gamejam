@@ -20,8 +20,8 @@ protected:
 	FBlackboardKeySelector ChaserActorKey;
 
 	UPROPERTY(EditAnywhere, Category = "AI|Flee")
-	float FleeDistance = 450.f;
+	float FleeDistance = 750.f;
 
 	UPROPERTY(EditAnywhere, Category = "AI|Flee")
-	float SearchRadius = 200.f;
+	float SearchRadius = 150.f;
 };
