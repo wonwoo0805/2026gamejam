@@ -141,8 +141,7 @@ void ATailGameMode::ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victi
 		}
 	}
 
-	// 4) 맞은 사람: 피격 가속, 뽑기/캐스팅 취소
-	Victim->AuthOnHit(Attacker);
+	Victim->AuthOnHit(Attacker, bCorrectTarget);
 
 	if (GS) GS->Multicast_OnCatch(AttackerPS, VictimPS, Moved, bCorrectTarget);
 }

@@ -38,7 +38,9 @@ void ATailPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &ThisClass::StartMatch);
-	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ThisClass::CycleSpectator);
+	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ThisClass::CycleSpectator).bConsumeInput = false;
+
+	
 	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent);
 	if (!EIC) return;
 	if (MoveAction)     EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ATailPlayerController::HandleMove);
