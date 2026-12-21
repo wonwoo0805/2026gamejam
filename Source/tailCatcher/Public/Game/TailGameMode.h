@@ -30,7 +30,7 @@ public:
 	/** 근접 타격과 바나나 명중이 모두 여기로 온다 */
 	void ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victim);
 	/** 모든 시간 변경의 유일한 통로. 실제로 바뀐 양을 반환. 0 이하가 되면 탈락 처리 */
-	float ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeReason Reason, AActor* Instigator = nullptr);
+	float ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeReason Reason, AActor* InInstigator = nullptr);
 	/** From에서 To로 min(Amount, From 남은 시간)만큼 이동. 실제 이동량 반환 */
 	float TransferTime(ATailPlayerState* From, ATailPlayerState* To, float Amount, ETimeChangeReason Reason);
 
