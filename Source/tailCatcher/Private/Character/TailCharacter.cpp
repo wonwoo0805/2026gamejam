@@ -80,6 +80,7 @@ ATailCharacter::ATailCharacter()
 void ATailCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps); // 빠지면 이동 복제가 깨진다
+	DOREPLIFETIME(ATailCharacter, bPenaltyPassThrough);
 	DOREPLIFETIME_CONDITION(ATailCharacter, NextAttackServerTime, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ATailCharacter, VendingEndTime, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ATailCharacter, VendingDuration, COND_OwnerOnly);
@@ -175,7 +176,7 @@ float ATailCharacter::GetAttackCooldownRemaining() const
 	return FMath::Max(0.f, static_cast<float>(NextAttackServerTime - TailChar_GetServerNow(GetWorld())));
 }
 
-void ATailCharacter::AuthOnHit(ATailCharacter* Attacker)
+void ATailCharacter::AuthOnHit(ATailCharacter* Attacker, bool bCorrectTarget)
 {
 	if (!HasAuthority()) return;
 
@@ -183,10 +184,31 @@ void ATailCharacter::AuthOnHit(ATailCharacter* Attacker)
 	CancelVending();
 	CancelItemCast();
 
-	// 피격 가속 (데드 바이 데이라이트 참고). 이속 수정치는 HandleStatusChanged에서 붙이고 뗀다
 	const UTailGameConfig* Config = GetTailConfig();
 	const float Duration = Config ? Config->HitBoostDuration : 2.f;
-	if (Duration > 0.f) Status->AuthAddStatus(ETailStatus::HitBoost, Duration, Attacker);
+	if (Duration <= 0.f) return;
+	if (bCorrectTarget)
+	{
+		Status->AuthAddStatus(ETailStatus::HitBoost, Duration, Attacker);
+		return;
+	}
+
+	// 오타격은 기존 피격 가속을 연장하지 않고 통과 시간만 갱신한다.
+	bPenaltyPassThrough = true;
+	UpdatePawnCollision();
+	GetWorldTimerManager().SetTimer(PenaltyPassThroughTimer, this, &ATailCharacter::EndPenaltyPassThrough, Duration, false);
+}
+
+void ATailCharacter::EndPenaltyPassThrough()
+{
+	bPenaltyPassThrough = false;
+	UpdatePawnCollision();
+}
+
+void ATailCharacter::UpdatePawnCollision()
+{
+	const bool bPassThrough = bPenaltyPassThrough || Status->HasStatus(ETailStatus::Fluid) || Status->HasStatus(ETailStatus::HitBoost);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, bPassThrough ? ECR_Overlap : ECR_Block);
 }
 
 // =====================================================================
@@ -410,8 +432,7 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 	// --- 유체화 & 피격 가속: 좁은 문 길막 방지용 플레이어 통과 ---
 	if (Added(ETailStatus::Fluid) || Removed(ETailStatus::Fluid) || Added(ETailStatus::HitBoost) || Removed(ETailStatus::HitBoost))
 	{
-		const bool bPassThrough = TailChar_HasFlag(NewFlags, ETailStatus::Fluid) || TailChar_HasFlag(NewFlags, ETailStatus::HitBoost);
-		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, bPassThrough ? ECR_Overlap : ECR_Block);
+		UpdatePawnCollision();
 	}
 
 	// --- 투명화: 남에게는 몸을 숨김. 본인은 원래 몸이 안 보이므로 영향 없음 ---

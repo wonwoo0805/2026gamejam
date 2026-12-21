@@ -11,6 +11,7 @@
 #include "Character/TailCharacter.h"
 #include "Character/TailStatsComponent.h"
 #include "Character/TailStatusComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Core/TailGameConfig.h"
 #include "Player/TailPlayerState.h"
 #include "Items/ItemDefinition.h"
@@ -71,8 +72,13 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Steal"), A->GetRemainingTime(), Initial + Config->StealAmount);
 	TestEqual(TEXT("Victim"), B->GetRemainingTime(), Initial - Config->StealAmount);
 	TestTrue(TEXT("Boost"), Victim->GetStats()->GetStat(ETailStat::MoveSpeed) > Config->BaseMoveSpeed);
-	GM->ResolveCatch(Attacker, CastChecked<ATailCharacter>(C->GetPawn()));
+	auto* WrongTarget = CastChecked<ATailCharacter>(C->GetPawn());
+	const float SpeedBeforePenalty = WrongTarget->GetStats()->GetStat(ETailStat::MoveSpeed);
+	GM->ResolveCatch(Attacker, WrongTarget);
 	TestEqual(TEXT("Penalty"), C->GetRemainingTime(), Initial + Config->PenaltyAmount);
+	TestEqual(TEXT("Penalty keeps speed"), WrongTarget->GetStats()->GetStat(ETailStat::MoveSpeed), SpeedBeforePenalty);
+	TestFalse(TEXT("Penalty grants no boost"), WrongTarget->GetStatus()->HasStatus(ETailStatus::HitBoost));
+	TestTrue(TEXT("Penalty allows escape"), WrongTarget->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Overlap);
 	Victim->GetStatus()->AuthAddStatus(ETailStatus::Invincible, 1.f);
 	const float Before = A->GetRemainingTime();
 	GM->ResolveCatch(Attacker, Victim);
@@ -91,7 +97,7 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Spawn vending"), Machine)) return false;
 	TestTrue(TEXT("Begin vending"), Attacker->TryStartVending(Machine));
 	TestFalse(TEXT("Busy"), Machine->IsReady());
-	Attacker->AuthOnHit(Victim);
+	Attacker->AuthOnHit(Victim, false);
 	TestTrue(TEXT("Hit cancels vending"), Machine->IsReady());
 	// 0초 채널링으로 완료 경로, 기본 아이템 추첨, 리필을 함께 확인한다.
 	{
@@ -103,7 +109,7 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Add cast item"), A->AuthAddItem(GS->DefaultItems[1]));
 	TestTrue(TEXT("Begin cast"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
-	Attacker->AuthOnHit(Victim);
+	Attacker->AuthOnHit(Victim, false);
 	TestTrue(TEXT("Interrupted cast keeps item"), !Attacker->IsCasting() && A->GetItemInSlot(0) == GS->DefaultItems[1]);
 	A->AuthRemoveItem(0);
 	TestTrue(TEXT("Add item"), A->AuthAddItem(GS->DefaultItems[0]));
