@@ -1,5 +1,6 @@
 #include "AI/BTTask_TailAttack.h"
 #include "AIController.h"
+#include "Character/TailCharacter.h"
 #include "BehaviorTree/BlackboardComponent.h"
 
 UBTTask_TailAttack::UBTTask_TailAttack()
@@ -68,11 +69,6 @@ void UBTTask_TailAttack::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* Node
 
 	SelfPawn->SetActorRotation(AimDir.Rotation());
 
-	// TODO: 친구 코드 연동 후 아래 주석 해제
-	// if (ATailCharacter* TailChar = Cast<ATailCharacter>(SelfPawn))
-	// {
-	//     TailChar->TryAttack(AimDir);
-	// }
-
-	FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
+	ATailCharacter* TailChar = Cast<ATailCharacter>(SelfPawn);
+	FinishLatentTask(OwnerComp, TailChar && TailChar->TryAttack(AimDir) ? EBTNodeResult::Succeeded : EBTNodeResult::Failed);
 }

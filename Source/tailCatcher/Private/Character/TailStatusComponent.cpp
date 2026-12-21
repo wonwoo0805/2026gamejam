@@ -31,6 +31,7 @@ bool UTailStatusComponent::HasStatus(ETailStatus Status) const
 
 void UTailStatusComponent::AuthAddStatus(ETailStatus Status, float Duration, AActor* Source)
 {
+	if (!GetOwner()->HasAuthority() || Status == ETailStatus::None) return;
 	const double End = Duration > 0.f ? GetWorld()->GetTimeSeconds() + Duration : 0.0;
 	for (FActiveStatus& S : ActiveStatuses)
 	{
@@ -51,6 +52,7 @@ void UTailStatusComponent::AuthAddStatus(ETailStatus Status, float Duration, AAc
 
 void UTailStatusComponent::AuthRemoveStatus(ETailStatus Status)
 {
+	if (!GetOwner()->HasAuthority()) return;
 	if (ActiveStatuses.RemoveAll([Status](const FActiveStatus& S) { return S.Type == Status; }) > 0)
 	{
 		RebuildFlags();

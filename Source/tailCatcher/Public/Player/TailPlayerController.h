@@ -23,6 +23,10 @@ public:
 	UFUNCTION(Server, Reliable) void Server_RequestStartMatch();
 
 protected:
+	virtual void PlayerTick(float DeltaTime) override;
+	void CycleSpectator();
+	void StartMatch();
+	bool bMouseLookMapped = false;
 	virtual void BeginPlay() override;           // 로컬 컨트롤러면 MappingContext 추가
 	virtual void SetupInputComponent() override; // Enhanced Input 바인딩
 

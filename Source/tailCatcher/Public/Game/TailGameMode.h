@@ -20,6 +20,7 @@ class TAILCATCHER_API ATailGameMode : public AGameModeBase
 public:
 	ATailGameMode(); // DefaultPawn/PC/PS/GameState 클래스 지정
 
+	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 
@@ -30,10 +31,10 @@ public:
 	// ===== 판정 =====
 	/** 근접 타격과 바나나 명중이 모두 여기로 온다 */
 	void ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victim);
-	/** 모든 시간 변경의 유일한 통로. 실제로 바뀐 양을 반환. 0 이하가 되면 탈락 처리 */
+	/** 모든 시간 변경의 유일한 통로. 실제로 바뀐 양을 반환. 0초가 되면 다음 탈락 검사에서 처리 */
 	float ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeReason Reason, AActor* InInstigator = nullptr);
 	/** From에서 To로 min(Amount, From 남은 시간)만큼 이동. 실제 이동량 반환 */
-	float TransferTime(ATailPlayerState* From, ATailPlayerState* To, float Amount, ETimeChangeReason Reason);
+	float TransferTime(ATailPlayerState* From, ATailPlayerState* To, float Amount, ETimeChangeReason Reason = ETimeChangeReason::Steal);
 
 	// ===== 꼬리 순서 =====
 	/** 나를 쫓는 사람 (봇 도망 판단용) */
@@ -44,7 +45,7 @@ public:
 
 	// ===== 유틸 =====
 	const UTailGameConfig* GetConfig() const { return Config; }
-	/** 반격 함정의 강제 이동, 과자 봉지 텔레포트용 */
+	/** 반격 함정의 강제 이동과 봇 스폰에 사용 */
 	FTransform FindRandomSpawnTransform() const;
 
 protected:
@@ -77,7 +78,8 @@ protected:
 	/** 꼬리 순서. i의 목표 = Chain[(i+1)%N], 추격자 = Chain[(i-1+N)%N]. 서버 전용 */
 	UPROPERTY() TArray<TObjectPtr<ATailPlayerState>> Chain;
 	/** 탈락 순서 (결과 화면 순위용) */
-	UPROPERTY() TArray<TObjectPtr<ATailPlayerState>> EliminationOrder;
+	UPROPERTY() TArray<int32> EliminationOrder;
+	FTimerHandle ReturnTimer;
 
 	int32 NextTailNumber = 0;
 	FTimerHandle CountdownTimer;

@@ -1,5 +1,7 @@
 #include "AI/BTTask_UseVending.h"
 #include "AIController.h"
+#include "Character/TailCharacter.h"
+#include "World/VendingMachine.h"
 #include "BehaviorTree/BlackboardComponent.h"
 
 UBTTask_UseVending::UBTTask_UseVending()
@@ -25,45 +27,28 @@ EBTNodeResult::Type UBTTask_UseVending::ExecuteTask(UBehaviorTreeComponent& Owne
 		return EBTNodeResult::Failed;
 	}
 
-	// TODO: 친구 코드 연동 후 아래 주석 해제
-	// ATailCharacter* TailChar = Cast<ATailCharacter>(SelfPawn);
-	// AVendingMachine* Machine = Cast<AVendingMachine>(VendingActor);
-	// if (!TailChar || !Machine || !TailChar->TryUseVending(Machine))
-	// {
-	//     return EBTNodeResult::Failed;
-	// }
-
-	FUseVendingMemory* Mem = CastInstanceNodeMemory<FUseVendingMemory>(NodeMemory);
-	Mem->ElapsedTime = 0.f;
-
+	ATailCharacter* TailChar = Cast<ATailCharacter>(SelfPawn);
+	AVendingMachine* Machine = Cast<AVendingMachine>(VendingActor);
+	if (!TailChar || !TailChar->TryStartVending(Machine)) return EBTNodeResult::Failed;
 	return EBTNodeResult::InProgress;
 }
 
 void UBTTask_UseVending::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
-	FUseVendingMemory* Mem = CastInstanceNodeMemory<FUseVendingMemory>(NodeMemory);
-	Mem->ElapsedTime += DeltaSeconds;
-
-	// TODO: 친구 코드 연동 후에는 캐스팅이 끝났는지로 완료 판정
-	// if (const ATailCharacter* TailChar = Cast<ATailCharacter>(OwnerComp.GetAIOwner()->GetPawn()))
-	// {
-	//     if (!TailChar->IsCasting())
-	//     {
-	//         FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
-	//         return;
-	//     }
-	// }
-
-	// 연동 전 테스트용 & 무한 대기 방지 타임아웃
-	if (Mem->ElapsedTime >= CastWaitDuration)
-	{
-		FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
-	}
+	AAIController* AI = OwnerComp.GetAIOwner();
+	const ATailCharacter* Character = AI ? Cast<ATailCharacter>(AI->GetPawn()) : nullptr;
+	if (Character && Character->IsVending()) return;
+	const UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
+	const AVendingMachine* Machine = BB ? Cast<AVendingMachine>(BB->GetValueAsObject(GetSelectedBlackboardKey())) : nullptr;
+	FinishLatentTask(OwnerComp, Machine && Machine->GetRefillProgress() < 1.f ? EBTNodeResult::Succeeded : EBTNodeResult::Failed);
 }
 
 EBTNodeResult::Type UBTTask_UseVending::AbortTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
 {
 	// 도망(Flee) 등으로 자판기 캐스팅 도중 끊겼을 때 호출됨
-	// TODO: 캐릭터에 수동 캐스팅 취소 함수가 따로 있으면 여기서 호출 (TailChar->CancelCasting())
+	if (AAIController* AI = OwnerComp.GetAIOwner())
+	{
+		if (ATailCharacter* Character = Cast<ATailCharacter>(AI->GetPawn())) Character->CancelVending();
+	}
 	return Super::AbortTask(OwnerComp, NodeMemory);
 }

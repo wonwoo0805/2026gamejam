@@ -19,7 +19,7 @@ void UTailStatsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 
 void UTailStatsComponent::AuthInitFromConfig(const UTailGameConfig* Config)
 {
-	if (!Config) return;
+	if (!GetOwner()->HasAuthority() || !Config) return;
 	BaseStats.Add(ETailStat::MoveSpeed, Config->BaseMoveSpeed);
 	BaseStats.Add(ETailStat::AttackRange, Config->AttackRange);
 	BaseStats.Add(ETailStat::AttackCooldown, Config->AttackCooldown);
@@ -49,6 +49,7 @@ float UTailStatsComponent::GetStat(ETailStat Stat) const
 
 int32 UTailStatsComponent::AuthAddModifier(ETailStat Stat, float Additive, float Multiplier)
 {
+	if (!GetOwner()->HasAuthority()) return INDEX_NONE;
 	FTailStatModifier M;
 	M.Handle = NextHandle++;
 	M.Stat = Stat;
@@ -61,6 +62,7 @@ int32 UTailStatsComponent::AuthAddModifier(ETailStat Stat, float Additive, float
 
 void UTailStatsComponent::AuthRemoveModifier(int32 Handle)
 {
+	if (!GetOwner()->HasAuthority()) return;
 	Modifiers.RemoveAll([Handle](const FTailStatModifier& M) { return M.Handle == Handle; });
 	RecalculateStats();
 }

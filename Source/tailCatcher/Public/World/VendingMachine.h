@@ -35,6 +35,8 @@ protected:
 	/** Config의 ItemPool에서 가중치 랜덤 */
 	UItemDefinition* RollItem() const;
 
+	UFUNCTION(BlueprintImplementableEvent) void OnUsageChanged(bool bInUse);
+	UFUNCTION(BlueprintImplementableEvent) void OnDispensed();
 	UFUNCTION() void OnRep_CurrentUser();     // 뽑는 중 불빛/소리 켜기
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_PlayDispense();
 
@@ -42,5 +44,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Components") TObjectPtr<USphereComponent> InteractSphere;
 
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentUser) TObjectPtr<ATailCharacter> CurrentUser;
+	UPROPERTY(Replicated) float RefillDuration = 30.f;
 	UPROPERTY(Replicated) double RefillEndServerTime = 0.0;
 };

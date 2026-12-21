@@ -2,6 +2,7 @@
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/GameStateBase.h"
 #include "Items/ItemDefinition.h"
+#include "TimerManager.h"
 
 ATailPlayerState::ATailPlayerState()
 {
@@ -23,9 +24,9 @@ void ATailPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 float ATailPlayerState::GetRemainingTime() const
 {
-	if (!TimeSync.bRunning) return TimeSync.TimeAtSync;
 	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
-	const double Now = GS ? GS->GetServerWorldTimeSeconds() : 0.0;
+	if (!TimeSync.bRunning || !GS) return TimeSync.TimeAtSync;
+	const double Now = FMath::Max(TimeSync.SyncServerTime, GS->GetServerWorldTimeSeconds());
 	return FMath::Max(0.f, TimeSync.TimeAtSync - static_cast<float>(Now - TimeSync.SyncServerTime));
 }
 
@@ -45,6 +46,13 @@ FLinearColor ATailPlayerState::GetDisplayColor() const
 	return bHasFakeColor ? FakeColor : TrueColor;
 }
 
+void ATailPlayerState::AuthResetInventory(int32 Slots)
+{
+	if (!HasAuthority()) return;
+	Items.Init(nullptr, FMath::Max(0, Slots));
+	OnRep_Items();
+}
+
 void ATailPlayerState::AuthInitIdentity(int32 InNumber, const FLinearColor& InColor)
 {
 	TailNumber = InNumber;
@@ -55,29 +63,59 @@ void ATailPlayerState::AuthInitIdentity(int32 InNumber, const FLinearColor& InCo
 void ATailPlayerState::AuthSetRemainingTime(float NewRemaining, bool bRunning)
 {
 	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	if (!HasAuthority()) return;
 	TimeSync.TimeAtSync = FMath::Max(0.f, NewRemaining);
 	TimeSync.SyncServerTime = GS ? GS->GetServerWorldTimeSeconds() : 0.0;
 	TimeSync.bRunning = bRunning;
 	OnRep_TimeSync();
+	ForceNetUpdate();
 }
 
-void ATailPlayerState::AuthSetTarget(ATailPlayerState* NewTarget) { Target = NewTarget; OnRep_Target(); }
-void ATailPlayerState::AuthSetAlive(bool bNewAlive) { bAlive = bNewAlive; OnRep_Alive(); }
-void ATailPlayerState::AuthSetFakeColor(const FLinearColor& InFakeColor) { FakeColor = InFakeColor; bHasFakeColor = true; OnRep_Color(); }
-void ATailPlayerState::AuthClearFakeColor() { bHasFakeColor = false; OnRep_Color(); }
+void ATailPlayerState::AuthSetTarget(ATailPlayerState* NewTarget)
+{
+	if (!HasAuthority() || Target == NewTarget) return;
+	Target = NewTarget;
+	OnRep_Target();
+	ForceNetUpdate();
+}
+
+void ATailPlayerState::AuthSetAlive(bool bNewAlive)
+{
+	if (!HasAuthority() || bAlive == bNewAlive) return;
+	bAlive = bNewAlive;
+	OnRep_Alive();
+	ForceNetUpdate();
+}
+
+void ATailPlayerState::AuthSetFakeColor(const FLinearColor& InFakeColor)
+{
+	if (!HasAuthority()) return;
+	FakeColor = InFakeColor;
+	bHasFakeColor = true;
+	OnRep_Color();
+}
+
+void ATailPlayerState::AuthClearFakeColor()
+{
+	if (!HasAuthority()) return;
+	bHasFakeColor = false;
+	OnRep_Color();
+}
 
 bool ATailPlayerState::AuthAddItem(UItemDefinition* Item)
 {
-	for (TObjectPtr<UItemDefinition>& Slot : Items)
-	{
-		if (!Slot) { Slot = Item; OnRep_Items(); return true; }
-	}
-	return false;
+	const int32 Slot = Items.IndexOfByKey(nullptr);
+	if (!HasAuthority() || !Item || Slot == INDEX_NONE) return false;
+	Items[Slot] = Item;
+	OnRep_Items();
+	return true;
 }
 
 void ATailPlayerState::AuthRemoveItem(int32 SlotIndex)
 {
-	if (Items.IsValidIndex(SlotIndex)) { Items[SlotIndex] = nullptr; OnRep_Items(); }
+	if (!HasAuthority() || !GetItemInSlot(SlotIndex)) return;
+	Items[SlotIndex] = nullptr;
+	OnRep_Items();
 }
 
 void ATailPlayerState::OnRep_TimeSync() { OnTimeChanged.Broadcast(GetRemainingTime()); }
@@ -85,3 +123,10 @@ void ATailPlayerState::OnRep_Target() { OnTargetChanged.Broadcast(Target); }
 void ATailPlayerState::OnRep_Items() { OnItemsChanged.Broadcast(); }
 void ATailPlayerState::OnRep_Alive() { OnAliveChanged.Broadcast(bAlive); }
 void ATailPlayerState::OnRep_Color() { OnColorChanged.Broadcast(); }
+
+void ATailPlayerState::AuthDisguise(const FLinearColor& Color, float Duration)
+{
+	if (!HasAuthority() || Duration <= 0.f) return;
+	AuthSetFakeColor(Color);
+	GetWorldTimerManager().SetTimer(DisguiseTimer, this, &ThisClass::AuthClearFakeColor, Duration, false);
+}

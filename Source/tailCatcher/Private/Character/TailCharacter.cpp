@@ -2,13 +2,15 @@
 // 흐름 요약
 //  - 공격:   Server_Attack -> TryAttack -> 스윕 -> GameMode::ResolveCatch -> (피격자) AuthOnHit
 //  - 자판기: Server_StartVending -> TryStartVending -> 10초 타이머 -> OnVendingComplete -> 슬롯에 추가
-//  - 아이템: Server_UseItem -> TryUseItem -> (캐스팅 타이머) -> ExecuteItem -> UItemEffect::Execute
+//  - 아이템: Server_UseItem -> TryUseItem -> (캐스팅 타이머) -> ExecuteItem -> UItemEffect::TryExecute
 //  - 상태:   StatusComponent 플래그 변경 -> HandleStatusChanged (서버/클라 모두에서 연출, 서버에서 수치)
 #include "Character/TailCharacter.h"
 #include "Character/TailStatsComponent.h"
 #include "Character/TailStatusComponent.h"
 #include "Core/TailGameConfig.h"
 #include "Game/TailGameMode.h"
+#include "Game/TailGameState.h"
+#include "TimerManager.h"
 #include "Player/TailPlayerState.h"
 #include "Items/ItemDefinition.h"
 #include "Items/ItemEffect.h"
@@ -45,19 +47,27 @@ ATailCharacter::ATailCharacter()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
-	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
-	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
-	FirstPersonCamera->bUsePawnControlRotation = true;
-
+	// 1인칭 메시: 몸 메시 아래 (템플릿과 같은 구조)
 	FirstPersonArms = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("FirstPersonArms"));
-	FirstPersonArms->SetupAttachment(FirstPersonCamera);
+	FirstPersonArms->SetupAttachment(GetMesh());
 	FirstPersonArms->SetOnlyOwnerSee(true);
+	FirstPersonArms->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
 	FirstPersonArms->CastShadow = false;
-	FirstPersonArms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FirstPersonArms->SetCollisionProfileName(FName("NoCollision"));
+
+	// 카메라: 1인칭 메시의 head 소켓
+	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
+	FirstPersonCamera->SetupAttachment(FirstPersonArms, FName("head"));
+	FirstPersonCamera->SetRelativeLocationAndRotation(FVector(-2.8f, 5.89f, 0.f), FRotator(0.f, 90.f, -90.f));
+	FirstPersonCamera->bUsePawnControlRotation = true;
+	FirstPersonCamera->bEnableFirstPersonFieldOfView = true;
+	FirstPersonCamera->bEnableFirstPersonScale = true;
+	FirstPersonCamera->FirstPersonFieldOfView = 70.f;
+	FirstPersonCamera->FirstPersonScale = 0.6f;
 
 	// 3인칭 몸: 남에게만 보임
 	GetMesh()->SetOwnerNoSee(true);
+	GetMesh()->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::WorldSpaceRepresentation;
 
 	// 1인칭: 몸이 카메라 방향으로 회전
 	bUseControllerRotationYaw = true;
@@ -71,12 +81,23 @@ void ATailCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps); // 빠지면 이동 복제가 깨진다
 	DOREPLIFETIME_CONDITION(ATailCharacter, NextAttackServerTime, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ATailCharacter, VendingEndTime, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ATailCharacter, VendingDuration, COND_OwnerOnly);
 }
 
 void ATailCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	Status->OnStatusChanged.AddDynamic(this, &ATailCharacter::HandleStatusChanged);
+	Status->OnStatusChanged.AddUniqueDynamic(this, &ATailCharacter::HandleStatusChanged);
+	ApplyColorFromPlayerState();
+	if (Status->GetStatusFlags()) HandleStatusChanged(0, Status->GetStatusFlags());
+}
+
+void ATailCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HasAuthority() && ActiveVending.IsValid()) ActiveVending->AuthCancelUse(this);
+	if (RevealedTarget.IsValid()) RevealTarget(nullptr, 0.f);
+	Super::EndPlay(EndPlayReason);
 }
 
 void ATailCharacter::PossessedBy(AController* NewController)
@@ -114,7 +135,7 @@ bool ATailCharacter::TryAttack(const FVector& AimDir)
 	// 1) 조준 검증: 클라이언트가 보낸 방향이 복제된 컨트롤 회전과 크게 다르면 서버 값 사용
 	FVector Dir = AimDir.GetSafeNormal();
 	const FVector ServerAim = GetAimDirection();
-	if (Dir.IsNearlyZero() || FVector::DotProduct(Dir, ServerAim) < FMath::Cos(FMath::DegreesToRadians(MaxAimErrorDegrees)))
+	if (Dir.ContainsNaN() || Dir.IsNearlyZero() || (IsPlayerControlled() && FVector::DotProduct(Dir, ServerAim) < FMath::Cos(FMath::DegreesToRadians(MaxAimErrorDegrees))))
 	{
 		Dir = ServerAim;
 	}
@@ -164,21 +185,22 @@ void ATailCharacter::AuthOnHit(ATailCharacter* Attacker)
 
 	// 피격 가속 (데드 바이 데이라이트 참고). 이속 수정치는 HandleStatusChanged에서 붙이고 뗀다
 	const UTailGameConfig* Config = GetTailConfig();
-	Status->AuthAddStatus(ETailStatus::HitBoost, Config ? Config->HitBoostDuration : 2.f, Attacker);
+	const float Duration = Config ? Config->HitBoostDuration : 2.f;
+	if (Duration > 0.f) Status->AuthAddStatus(ETailStatus::HitBoost, Duration, Attacker);
 }
 
 // =====================================================================
 // 자판기 (10초 채널링)
 // =====================================================================
 
-AVendingMachine* ATailCharacter::FindNearbyVendingMachine() const
+AVendingMachine* ATailCharacter::FindNearbyVendingMachine(float MaxDistance) const
 {
 	AVendingMachine* Best = nullptr;
-	float BestDistSq = FMath::Square(VendingInteractRange);
+	double BestDistSq = FMath::Square(MaxDistance < 0.f ? double(VendingInteractRange) : double(MaxDistance));
 	for (TActorIterator<AVendingMachine> It(GetWorld()); It; ++It)
 	{
 		if (!It->IsReady()) continue;
-		const float DistSq = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
+		const double DistSq = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
 		if (DistSq <= BestDistSq)
 		{
 			BestDistSq = DistSq;
@@ -190,7 +212,7 @@ AVendingMachine* ATailCharacter::FindNearbyVendingMachine() const
 
 bool ATailCharacter::TryStartVending(AVendingMachine* Machine)
 {
-	if (!HasAuthority() || !Machine || !CanAct()) return false;
+	if (!HasAuthority() || !IsValid(Machine) || !CanAct()) return false;
 
 	ATailPlayerState* PS = GetTailPlayerState();
 	const UTailGameConfig* Config = GetTailConfig();
@@ -203,34 +225,41 @@ bool ATailCharacter::TryStartVending(AVendingMachine* Machine)
 	if (!Machine->AuthBeginUse(this)) return false; // 리필 중이거나 다른 사람이 사용 중
 
 	ActiveVending = Machine;
-	Status->AuthAddStatus(ETailStatus::Vending, ChannelTime, Machine);
-	GetWorldTimerManager().SetTimer(VendingTimer, this, &ATailCharacter::OnVendingComplete, ChannelTime, false);
+	// 타이머와 상태 만료가 같은 프레임에 경쟁하지 않게 완료/취소 시 직접 해제한다.
+	VendingDuration = ChannelTime;
+	VendingEndTime = TailChar_GetServerNow(GetWorld()) + ChannelTime;
+	Status->AuthAddStatus(ETailStatus::Vending, 0.f, Machine);
+	if (ChannelTime <= 0.f) OnVendingComplete();
+	else GetWorldTimerManager().SetTimer(VendingTimer, this, &ATailCharacter::OnVendingComplete, ChannelTime, false);
 	return true;
 }
 
 void ATailCharacter::CancelVending()
 {
-	if (!HasAuthority() || !ActiveVending.IsValid()) return;
-
+	if (!HasAuthority() || !IsVending()) return;
 	GetWorldTimerManager().ClearTimer(VendingTimer);
-	ActiveVending->AuthCancelUse(this);
+	if (ActiveVending.IsValid()) ActiveVending->AuthCancelUse(this);
 	ActiveVending.Reset();
-	Status->AuthRemoveStatus(ETailStatus::Vending); // 진행도를 저장하지 않으므로 다시 하면 처음부터
+	VendingEndTime = 0.;
+	Status->AuthRemoveStatus(ETailStatus::Vending);
 }
 
 void ATailCharacter::OnVendingComplete()
 {
-	AVendingMachine* Machine = ActiveVending.Get();
-	ActiveVending.Reset();
-	Status->AuthRemoveStatus(ETailStatus::Vending);
-	if (!Machine) return;
-
-	UItemDefinition* Item = Machine->AuthCompleteUse(this);
 	ATailPlayerState* PS = GetTailPlayerState();
-	if (Item && PS)
+	if (ActiveVending.IsValid() && GetDistanceTo(ActiveVending.Get()) <= VendingInteractRange * 1.2f && PS && PS->IsAlive() && PS->GetRemainingTime() > 0.f
+		&& GetWorld()->GetGameState<ATailGameState>()->GetMatchPhase() == ETailMatchPhase::InProgress)
 	{
-		PS->AuthAddItem(Item);
+		PS->AuthAddItem(ActiveVending->AuthCompleteUse(this));
 	}
+	CancelVending();
+}
+
+float ATailCharacter::GetVendingProgress() const
+{
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	if (!IsVending() || !GS || VendingDuration <= 0.f) return 0.f;
+	return FMath::Clamp(1.f - float(VendingEndTime - GS->GetServerWorldTimeSeconds()) / VendingDuration, 0.f, 1.f);
 }
 
 // =====================================================================
@@ -243,20 +272,24 @@ bool ATailCharacter::TryUseItem(int32 SlotIndex, const FVector& AimDir, AActor* 
 
 	ATailPlayerState* PS = GetTailPlayerState();
 	const UItemDefinition* Def = PS ? PS->GetItemInSlot(SlotIndex) : nullptr;
-	if (!Def || !Def->EffectClass) return false;
+	if (!Def || !Def->EffectClass || Def->EffectClass->HasAnyClassFlags(CLASS_Abstract)) return false;
+	if (Def->Targeting != EItemTargeting::Self)
+	{
+		if (AimDir.ContainsNaN() || AimDir.IsNearlyZero()) return false;
+		if (IsPlayerControlled() && FVector::DotProduct(AimDir.GetSafeNormal(), GetAimDirection()) < FMath::Cos(FMath::DegreesToRadians(MaxAimErrorDegrees))) return false;
+	}
 
 	// 즉시형
 	if (Def->CastTime <= 0.f)
 	{
-		ExecuteItem(SlotIndex, AimDir, TargetActor);
-		return true;
+		return ExecuteItem(SlotIndex, AimDir, TargetActor);
 	}
 
 	// 캐스팅형 (과자 봉지 2초 등): 끝날 때까지 아이템은 슬롯에 남겨 둔다
 	PendingItemSlot = SlotIndex;
 	PendingAimDir = AimDir;
 	PendingTargetActor = TargetActor;
-	Status->AuthAddStatus(ETailStatus::Casting, Def->CastTime, this);
+	Status->AuthAddStatus(ETailStatus::Casting, 0.f, this);
 	GetWorldTimerManager().SetTimer(ItemCastTimer, this, &ATailCharacter::OnItemCastComplete, Def->CastTime, false);
 	return true;
 }
@@ -277,24 +310,39 @@ void ATailCharacter::CancelItemCast()
 	Status->AuthRemoveStatus(ETailStatus::Casting);
 }
 
-void ATailCharacter::ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor* TargetActor)
+ATailCharacter* ATailCharacter::TraceAimCharacter(const FVector& Direction, float Range) const
+{
+	if (Range <= 0.f || Direction.ContainsNaN()) return nullptr;
+	const FVector Start = GetAimLocation();
+	FHitResult Hit;
+	GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Direction.GetSafeNormal() * Range,
+		ECC_Camera, FCollisionQueryParams(SCENE_QUERY_STAT(TailAim), false, this));
+	return Cast<ATailCharacter>(Hit.GetActor());
+}
+
+bool ATailCharacter::ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor* TargetActor)
 {
 	ATailPlayerState* PS = GetTailPlayerState();
 	UItemDefinition* Def = PS ? PS->GetItemInSlot(SlotIndex) : nullptr;
-	if (!Def || !Def->EffectClass) return;
+	if (!CanAct() || !Def || !Def->EffectClass || Def->EffectClass->HasAnyClassFlags(CLASS_Abstract)) return false;
 
 	FItemContext Context;
 	Context.User = this;
 	Context.Definition = Def;
 	Context.GameMode = GetWorld()->GetAuthGameMode<ATailGameMode>();
 	Context.AimDirection = AimDir.IsNearlyZero() ? GetAimDirection() : AimDir.GetSafeNormal();
-	Context.TargetActor = TargetActor;
+	if (Def->Targeting == EItemTargeting::AimActor)
+	{
+		// 클라이언트가 보낸 대상이 실제로 사거리 안에서 조준선에 맞았는지 서버에서 다시 확인한다.
+		if (!IsValid(TargetActor) || TraceAimCharacter(Context.AimDirection, Def->Range) != TargetActor) return false;
+		Context.TargetActor = TargetActor;
+	}
 
 	UItemEffect* Effect = NewObject<UItemEffect>(this, Def->EffectClass);
-	if (!Effect->CanExecute(Context)) return; // 조건 불충족이면 아이템을 소모하지 않음
-
-	PS->AuthRemoveItem(SlotIndex);
-	Effect->Execute(Context);
+	if (!Context.GameMode || !Effect->TryExecute(Context)) return false;
+	if (IsValid(PS) && PS->GetItemInSlot(SlotIndex) == Def) PS->AuthRemoveItem(SlotIndex);
+	if (!IsActorBeingDestroyed()) Multicast_PlayItem(Def);
+	return true;
 }
 
 // =====================================================================
@@ -304,7 +352,8 @@ void ATailCharacter::ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor*
 bool ATailCharacter::CanAct() const
 {
 	const ATailPlayerState* PS = GetTailPlayerState();
-	if (!PS || !PS->IsAlive()) return false;
+	const ATailGameState* GS = GetWorld()->GetGameState<ATailGameState>();
+	if (!GS || GS->GetMatchPhase() != ETailMatchPhase::InProgress || !PS || !PS->IsAlive() || PS->GetRemainingTime() <= 0.f) return false;
 	return !IsStunned() && !IsCasting() && !IsVending();
 }
 
@@ -352,13 +401,10 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 	}
 
 	// --- 이동 잠금 (서버와 소유 클라이언트가 같아야 위치 보정이 안 생김) ---
-	if (Added(ETailStatus::Stunned))
+	if (Added(ETailStatus::Stunned) || Removed(ETailStatus::Stunned) || Added(ETailStatus::Vending) || Removed(ETailStatus::Vending))
 	{
-		GetCharacterMovement()->DisableMovement();
-	}
-	if (Removed(ETailStatus::Stunned))
-	{
-		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		if (IsStunned() || IsVending()) GetCharacterMovement()->DisableMovement();
+		else GetCharacterMovement()->SetDefaultMovementMode();
 	}
 
 	// --- 유체화: 다른 플레이어와 부딪히지 않음 ---
@@ -369,10 +415,10 @@ void ATailCharacter::HandleStatusChanged(uint8 OldFlags, uint8 NewFlags)
 	if (Added(ETailStatus::Invisible) || Removed(ETailStatus::Invisible))
 	{
 		GetMesh()->SetVisibility(!TailChar_HasFlag(NewFlags, ETailStatus::Invisible), true);
-		// TODO: 본인 화면 테두리 효과, 팔 머티리얼 반투명
+		FirstPersonArms->SetScalarParameterValueOnMaterials(TEXT("Opacity"), IsInvisible() ? 0.35f : 1.f);
 	}
 
-	// TODO: 스턴 이펙트, 무적 반짝임, 피격 가속 화면 효과
+	OnStatusChanged.Broadcast(OldFlags, Status->GetStatusFlags());
 }
 
 // =====================================================================
@@ -395,14 +441,15 @@ FVector ATailCharacter::GetAimDirection() const
 	return GetBaseAimRotation().Vector();
 }
 
-void ATailCharacter::AuthTeleportTo(const FVector& Location, const FRotator& Rotation)
+bool ATailCharacter::AuthTeleportTo(const FVector& Location, const FRotator& Rotation)
 {
-	if (!HasAuthority()) return;
+	if (!HasAuthority() || !TeleportTo(Location, Rotation)) return false;
 	CancelVending();
 	CancelItemCast();
-	TeleportTo(Location, Rotation, false, true);
+	GetCharacterMovement()->StopMovementImmediately();
 	if (AController* C = GetController()) C->SetControlRotation(Rotation);
-	Client_PlayTeleportFade();
+	if (IsPlayerControlled()) Client_PlayTeleportFade();
+	return true;
 }
 
 void ATailCharacter::Client_PlayTeleportFade_Implementation()
@@ -415,9 +462,40 @@ void ATailCharacter::Client_PlayTeleportFade_Implementation()
 	}
 }
 
+void ATailCharacter::PlayLocalAttack()
+{
+	OnAttackPlayed();
+}
+
 void ATailCharacter::Multicast_PlayAttack_Implementation()
 {
-	// TODO: 1인칭 팔(본인), 3인칭 몸(타인)에 공격 몽타주 재생, 휘두르는 소리
+	// 입력한 플레이어는 이미 로컬에서 재생했다. 봇과 다른 플레이어의 공격만 표시한다.
+	if (!IsLocallyControlled() || !IsPlayerControlled()) OnAttackPlayed();
+}
+
+void ATailCharacter::Multicast_PlayItem_Implementation(UItemDefinition* Item)
+{
+	OnItemPlayed(Item);
+}
+
+void ATailCharacter::Client_RevealTarget_Implementation(ATailPlayerState* TargetPlayer, float Duration)
+{
+	RevealTarget(TargetPlayer, Duration);
+}
+
+void ATailCharacter::RevealTarget(ATailPlayerState* TargetPlayer, float Duration)
+{
+	if (RevealedTarget.IsValid())
+	{
+		if (ATailCharacter* Previous = Cast<ATailCharacter>(RevealedTarget->GetPawn())) Previous->GetMesh()->SetRenderCustomDepth(false);
+	}
+	RevealedTarget = TargetPlayer;
+	if (TargetPlayer)
+	{
+		if (ATailCharacter* Target = Cast<ATailCharacter>(TargetPlayer->GetPawn())) Target->GetMesh()->SetRenderCustomDepth(true);
+		GetWorldTimerManager().SetTimer(RevealTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { RevealTarget(nullptr, 0.f); }), Duration, false);
+	}
+	OnTargetRevealed(TargetPlayer, Duration);
 }
 
 void ATailCharacter::ApplyColorFromPlayerState()

@@ -47,13 +47,13 @@ protected:
 	float HysteresisBonus = 0.15f;
 
 	UPROPERTY(EditAnywhere, Category = "AI|Debug")
-	bool bShowDebugScore = true;
+	bool bShowDebugScore = false;
 
 private:
 	// 점수 계산 헬퍼
 	float CalcFleeScore(const APawn* SelfPawn, const AActor* Chaser, float RemainingTime) const;
 	float CalcChaseScore(const APawn* SelfPawn, const AActor* Target) const;
-	float CalcVendingScore(const APawn* SelfPawn, const AActor* Vending, float RemainingTime, float FleeScore, bool bHasItem) const;
+	float CalcVendingScore(const APawn* SelfPawn, const AActor* Vending, float RemainingTime, float FleeScore, bool bInventoryFull) const;
 
 	// 아이템 사용 체크 (이동 상태와 별개로 실행)
 	void TryUseHeldItem(APawn* SelfPawn, AActor* Target, AActor* Chaser, float FleeScore) const;

@@ -7,6 +7,8 @@
 #include "Character/TailStatusComponent.h"
 #include "AI/TailAIController.h"
 #include "World/VendingMachine.h"
+#include "UI/TailHUD.h"
+#include "TimerManager.h"
 #include "Core/TailGameConfig.h"
 #include "Algo/Reverse.h"
 #include "EngineUtils.h"
@@ -21,9 +23,20 @@ ATailGameMode::ATailGameMode()
 	PlayerControllerClass = ATailPlayerController::StaticClass();
 	PlayerStateClass = ATailPlayerState::StaticClass();
 	GameStateClass = ATailGameState::StaticClass();
+	HUDClass = ATailHUD::StaticClass();
+	VendingMachineClass = AVendingMachine::StaticClass();
+	Config = CreateDefaultSubobject<UTailGameConfig>(TEXT("DefaultConfig"));
 	BotControllerClass = ATailAIController::StaticClass();
 	BotPawnClass = ATailCharacter::StaticClass();
 	// 블루프린트 자식(BP_TailGameMode)에서 BP 캐릭터, Config 에셋을 지정하세요.
+}
+
+void ATailGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+	if (!ErrorMessage.IsEmpty()) return;
+	if (GetNumPlayers() >= (Config ? Config->MaxPlayers : 8)) ErrorMessage = TEXT("Match full");
+	else if (GetGameState<ATailGameState>()->GetMatchPhase() != ETailMatchPhase::Lobby) ErrorMessage = TEXT("Match already started");
 }
 
 void ATailGameMode::PostLogin(APlayerController* NewPlayer)
@@ -62,13 +75,20 @@ void ATailGameMode::StartTailMatch()
 	}
 	if (!Config)
 	{
-		UE_LOG(LogTail, Error, TEXT("StartTailMatch: BP_TailGameMode에 Config(DataAsset)가 지정되지 않음"));
+		Config = NewObject<UTailGameConfig>(this);
 	}
 
 	SpawnBotsToFill();
-	SpawnVendingMachines();
 	InitPlayersForMatch();
 	BuildChain();
+	if (Chain.Num() < FMath::Max(2, Config->MinPlayers))
+	{
+		UE_LOG(LogTail, Warning, TEXT("경기 시작에 필요한 캐릭터가 부족합니다."));
+		for (ATailPlayerState* PS : Chain) PS->AuthSetTarget(nullptr);
+		Chain.Reset();
+		return;
+	}
+	SpawnVendingMachines();
 	BeginCountdown();
 }
 
@@ -78,12 +98,14 @@ bool ATailGameMode::IsMatchInProgress() const
 	return GS && GS->GetMatchPhase() == ETailMatchPhase::InProgress;
 }
 
-// ===== 판정 (TODO) =====
+// ===== 근접 공격과 바나나가 공유하는 서버 판정 =====
 void ATailGameMode::ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victim)
 {
 	ATailPlayerState* AttackerPS = Attacker ? Attacker->GetTailPlayerState() : nullptr;
 	ATailPlayerState* VictimPS = Victim ? Victim->GetTailPlayerState() : nullptr;
-	if (!AttackerPS || !VictimPS || !AttackerPS->IsAlive() || !VictimPS->IsAlive()) return;
+	if (!AttackerPS || !VictimPS || AttackerPS == VictimPS || !Chain.Contains(AttackerPS) || !Chain.Contains(VictimPS)) return;
+	// 다음 탈락 검사까지 남은 짧은 시간에도 0초인 참가자는 상호작용할 수 없다.
+	if (!AttackerPS->IsAlive() || !VictimPS->IsAlive() || AttackerPS->GetRemainingTime() <= 0.f || VictimPS->GetRemainingTime() <= 0.f) return;
 	if (!IsMatchInProgress()) return; // 로비, 카운트다운 중에는 판정 없음
 
 	// 1) 무적이면 아무 일 없음
@@ -97,8 +119,13 @@ void ATailGameMode::ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victi
 	{
 		Victim->GetStatus()->AuthRemoveStatus(ETailStatus::Counter);
 		Attacker->GetStatus()->AuthAddStatus(ETailStatus::Stunned, 5.f, Victim);
-		const FTransform Spawn = FindRandomSpawnTransform();
-		Attacker->AuthTeleportTo(Spawn.GetLocation(), Spawn.Rotator());
+		FTimerHandle CounterTimer;
+		GetWorldTimerManager().SetTimer(CounterTimer, FTimerDelegate::CreateWeakLambda(Attacker, [this, Attacker]()
+		{
+			if (!IsMatchInProgress() || !Chain.Contains(Attacker->GetTailPlayerState())) return;
+			const FTransform Spawn = FindRandomSpawnTransform();
+			Attacker->AuthTeleportTo(Spawn.GetLocation(), Spawn.Rotator());
+		}), 5.f, false);
 		return;
 	}
 
@@ -121,8 +148,9 @@ void ATailGameMode::ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victi
 
 float ATailGameMode::ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeReason Reason, AActor* InInstigator)
 {
-	if (!PS) return 0.f;
+	if (!PS || !PS->IsAlive() || !IsMatchInProgress() || !Chain.Contains(PS) || !FMath::IsFinite(Delta)) return 0.f;
 	const float Before = PS->GetRemainingTime();
+	if (Before <= 0.f) return 0.f;
 	const float After = FMath::Max(0.f, Before + Delta);
 	// 0초가 되어도 여기서 바로 탈락시키지 않는다. ResolveCatch 도중 Pawn이 사라지는 걸 막기 위해
 	// 0.1초 간격의 CheckEliminations가 처리한다.
@@ -132,7 +160,8 @@ float ATailGameMode::ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeRe
 
 float ATailGameMode::TransferTime(ATailPlayerState* From, ATailPlayerState* To, float Amount, ETimeChangeReason Reason)
 {
-	if (!From || !To || Amount <= 0.f) return 0.f;
+	if (!From || !To || From == To || !FMath::IsFinite(Amount) || Amount <= 0.f || !IsMatchInProgress()) return 0.f;
+	if (!Chain.Contains(From) || !Chain.Contains(To) || !From->IsAlive() || !To->IsAlive() || To->GetRemainingTime() <= 0.f) return 0.f;
 	const float Moved = FMath::Min(Amount, From->GetRemainingTime());
 	ModifyTime(From, -Moved, Reason, To);
 	ModifyTime(To, Moved, Reason, From);
@@ -162,6 +191,7 @@ void ATailGameMode::ReverseChain()
 {
 	Algo::Reverse(Chain);
 	RefreshTargets();
+	if (IsMatchInProgress()) GetGameState<ATailGameState>()->Multicast_OnChainChanged(TEXT("Reverse"));
 }
 
 void ATailGameMode::ShuffleChain()
@@ -171,6 +201,7 @@ void ATailGameMode::ShuffleChain()
 		Chain.Swap(i, FMath::RandRange(0, i));
 	}
 	RefreshTargets();
+	if (IsMatchInProgress()) GetGameState<ATailGameState>()->Multicast_OnChainChanged(TEXT("Shuffle"));
 }
 
 FTransform ATailGameMode::FindRandomSpawnTransform() const
@@ -218,7 +249,13 @@ ATailAIController* ATailGameMode::SpawnBot()
 	if (!AI) return nullptr;
 
 	const FTransform SpawnAt = FindRandomSpawnTransform();
-	ATailCharacter* Pawn = GetWorld()->SpawnActor<ATailCharacter>(BotPawnClass, SpawnAt, Params);
+	// 봇 전용 BP가 없으면 플레이어의 메시와 애니메이션을 그대로 사용한다.
+	UClass* PawnType = BotPawnClass.Get();
+	if (PawnType == ATailCharacter::StaticClass() && DefaultPawnClass && DefaultPawnClass->IsChildOf(ATailCharacter::StaticClass()))
+	{
+		PawnType = DefaultPawnClass.Get();
+	}
+	ATailCharacter* Pawn = GetWorld()->SpawnActor<ATailCharacter>(PawnType, SpawnAt, Params);
 	if (!Pawn)
 	{
 		AI->Destroy();
@@ -249,6 +286,14 @@ void ATailGameMode::SpawnVendingMachines()
 	{
 		if (It->ActorHasTag(VendingSpawnTag)) Points.Add(*It);
 	}
+	// 기존 Backroom 맵은 자판기 지점에 VendingSpot 태그를 사용한다.
+	if (Points.IsEmpty() && VendingSpawnTag == FName(TEXT("VendingSpawn")))
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ActorHasTag(TEXT("VendingSpot"))) Points.Add(*It);
+		}
+	}
 	for (int32 i = Points.Num() - 1; i > 0; --i)
 	{
 		Points.Swap(i, FMath::RandRange(0, i));
@@ -271,6 +316,7 @@ void ATailGameMode::InitPlayersForMatch()
 
 		AssignIdentity(PS);
 		PS->AuthSetAlive(true);
+		PS->AuthResetInventory(Config->InventorySlots);
 		PS->AuthSetRemainingTime(StartTime, false); // 카운트다운 동안은 멈춤
 
 		if (ATailCharacter* C = Cast<ATailCharacter>(PS->GetPawn()))
@@ -315,7 +361,8 @@ void ATailGameMode::BeginCountdown()
 	{
 		GS->AuthSetMatchPhase(ETailMatchPhase::Countdown, Countdown);
 	}
-	GetWorldTimerManager().SetTimer(CountdownTimer, this, &ATailGameMode::BeginPlaying, FMath::Max(Countdown, 0.01f), false);
+	if (Countdown <= 0.f) BeginPlaying();
+	else GetWorldTimerManager().SetTimer(CountdownTimer, this, &ATailGameMode::BeginPlaying, Countdown, false);
 }
 
 void ATailGameMode::BeginPlaying()
@@ -354,7 +401,7 @@ void ATailGameMode::EliminatePlayer(ATailPlayerState* PS)
 
 	PS->AuthSetRemainingTime(0.f, false);
 	PS->AuthSetAlive(false);
-	EliminationOrder.Add(PS);
+	EliminationOrder.Add(PS->GetTailNumber());
 	RemoveFromChain(PS); // 추격자가 탈락자의 목표를 이어받음
 
 	if (ATailGameState* GS = GetGameState<ATailGameState>())
@@ -366,12 +413,13 @@ void ATailGameMode::EliminatePlayer(ATailPlayerState* PS)
 	// Pawn 정리: 사람은 관전, 봇은 컨트롤러만 남김
 	APawn* Pawn = PS->GetPawn();
 	AController* Controller = Pawn ? Pawn->GetController() : nullptr;
+	if (ATailCharacter* Character = Cast<ATailCharacter>(Pawn)) Character->CancelVending();
 	if (Controller) Controller->UnPossess();
 	if (Pawn) Pawn->Destroy();
 
 	if (APlayerController* PC = Cast<APlayerController>(Controller))
 	{
-		PC->StartSpectatingOnly(); // TODO: 살아있는 사람 시점 전환은 관전 UI에서
+		PC->StartSpectatingOnly(); // 관전 대상 선택은 로컬 컨트롤러가 담당
 	}
 }
 
@@ -400,8 +448,20 @@ void ATailGameMode::EndTailMatch(ATailPlayerState* Winner)
 
 	if (ATailGameState* GS = GetGameState<ATailGameState>())
 	{
-		GS->AuthSetMatchPhase(ETailMatchPhase::Ended);
+		// 퇴장한 사람의 PlayerState가 소멸해도 번호로 순위를 표시할 수 있다.
+		GS->Rankings.Reset();
+		if (Winner)
+		{
+			GS->Rankings = EliminationOrder;
+			GS->Rankings.Add(Winner->GetTailNumber());
+			Algo::Reverse(GS->Rankings);
+		}
+		GS->AuthSetMatchPhase(ETailMatchPhase::Ended, 10.f);
 		GS->Multicast_OnMatchEnded(Winner);
+		GetWorldTimerManager().SetTimer(ReturnTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			GetWorld()->ServerTravel(TEXT("?restart"));
+		}), 10.f, false);
 	}
 	UE_LOG(LogTail, Log, TEXT("경기 종료. 승자: %s"), Winner ? *Winner->GetPlayerName() : TEXT("없음"));
 }

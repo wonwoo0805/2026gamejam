@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Engine/NetSerialization.h"
+#include "Core/TailTypes.h"
 #include "TailCharacter.generated.h"
 
 class UCameraComponent;
@@ -46,6 +47,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Tail") bool IsInvisible() const;
 	/** 남은 공격 쿨타임 (UI용) */
 	UFUNCTION(BlueprintPure, Category = "Tail") float GetAttackCooldownRemaining() const;
+	UFUNCTION(BlueprintPure, Category = "Tail") float GetVendingProgress() const;
+	UPROPERTY(BlueprintAssignable, Category = "Tail") FOnTailStatusChanged OnStatusChanged;
+	ATailPlayerState* GetRevealedTarget() const { return RevealedTarget.Get(); }
+	ATailCharacter* TraceAimCharacter(const FVector& Direction, float Range) const;
 
 	UFUNCTION(BlueprintPure, Category = "Tail") ATailPlayerState* GetTailPlayerState() const;
 	UTailStatsComponent* GetStats() const { return Stats; }
@@ -55,7 +60,7 @@ public:
 	FVector GetAimLocation() const;
 	FVector GetAimDirection() const;
 	/** F 키용: 범위 안에서 가장 가까운 사용 가능한 자판기 */
-	AVendingMachine* FindNearbyVendingMachine() const;
+	AVendingMachine* FindNearbyVendingMachine(float MaxDistance = -1.f) const;
 
 	// ===== 플레이어 입구 (Server RPC) =====
 	UFUNCTION(Server, Reliable) void Server_Attack(FVector_NetQuantizeNormal AimDir);
@@ -67,14 +72,22 @@ public:
 	/** ResolveCatch 이후: 피격 가속 부여 + 뽑기/캐스팅 취소 */
 	void AuthOnHit(ATailCharacter* Attacker);
 	/** 텔레포트 (과자 봉지, 반격 함정의 강제 이동). 화면 페이드는 클라이언트에서 */
-	void AuthTeleportTo(const FVector& Location, const FRotator& Rotation);
+	bool AuthTeleportTo(const FVector& Location, const FRotator& Rotation);
 
 	// ===== 연출 =====
+	void PlayLocalAttack();
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_PlayAttack();
 	UFUNCTION(Client, Reliable) void Client_PlayTeleportFade();
+	UFUNCTION(Client, Reliable) void Client_RevealTarget(ATailPlayerState* TargetPlayer, float Duration);
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_PlayItem(UItemDefinition* Item);
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	void RevealTarget(ATailPlayerState* TargetPlayer, float Duration);
+	UFUNCTION(BlueprintImplementableEvent) void OnTargetRevealed(ATailPlayerState* TargetPlayer, float Duration);
+	UFUNCTION(BlueprintImplementableEvent) void OnAttackPlayed();
+	UFUNCTION(BlueprintImplementableEvent) void OnItemPlayed(UItemDefinition* Item);
 	virtual void PossessedBy(AController* NewController) override;
 	/** 클라이언트에서 PlayerState가 Character보다 늦게 도착할 때 */
 	virtual void OnRep_PlayerState() override;
@@ -89,7 +102,7 @@ protected:
 	/** 캐스팅 중단 (피격, 스턴). 아이템은 슬롯에 그대로 남는다 */
 	void CancelItemCast();
 	/** 아이템 효과 실행 후 슬롯 비우기 */
-	void ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor* TargetActor);
+	bool ExecuteItem(int32 SlotIndex, const FVector& AimDir, AActor* TargetActor);
 	/** 서버에서만 유효. GameMode의 Config */
 	const class UTailGameConfig* GetTailConfig() const;
 
@@ -112,6 +125,10 @@ protected:
 	/** 다음 공격 가능 시각. 쿨타임 UI용으로 본인에게만 복제 */
 	UPROPERTY(Replicated) double NextAttackServerTime = 0.0;
 
+	UPROPERTY(Replicated) double VendingEndTime = 0.;
+	UPROPERTY(Replicated) float VendingDuration = 0.f;
+	FTimerHandle RevealTimer;
+	TWeakObjectPtr<ATailPlayerState> RevealedTarget;
 	TWeakObjectPtr<AVendingMachine> ActiveVending;
 	FTimerHandle VendingTimer;
 

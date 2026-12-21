@@ -10,12 +10,19 @@ class UItemEffect;
 class UTexture2D;
 class UStaticMesh;
 
+UENUM(BlueprintType)
+enum class ETailItem : uint8
+{
+	Fluid, Teleport, Wadadak, Banana, Reverse, Shuffle, Chocolate, Counter, Disguise, RevealTarget, Invisible, Grapple, Custom
+};
+
 UCLASS(BlueprintType)
 class TAILCATCHER_API UItemDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Use") ETailItem Kind = ETailItem::Custom;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Display") FText DisplayName;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Display") FText Description;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Display") TObjectPtr<UTexture2D> Icon;

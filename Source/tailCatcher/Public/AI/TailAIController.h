@@ -33,7 +33,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tail|AI") bool BotStartVending(AVendingMachine* Machine);
 	UFUNCTION(BlueprintCallable, Category = "Tail|AI") void BotCancelVending();
 
+	ATailCharacter* FindVisibleTarget(float Range) const;
+	ATailCharacter* FindThreat(float Range) const;
+	bool UseItemOn(int32 Slot, AActor* Target);
+
 protected:
+	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") TObjectPtr<class UBehaviorTree> BehaviorTree;
 	virtual void OnPossess(APawn* InPawn) override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Tail|AI") float DangerRadius = 800.f;

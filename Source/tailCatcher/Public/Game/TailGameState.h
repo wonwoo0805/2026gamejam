@@ -7,6 +7,7 @@
 #include "TailGameState.generated.h"
 
 class ATailPlayerState;
+class UItemDefinition;
 
 UCLASS()
 class TAILCATCHER_API ATailGameState : public AGameStateBase
@@ -15,6 +16,7 @@ class TAILCATCHER_API ATailGameState : public AGameStateBase
 
 public:
 	ATailGameState();
+	UPROPERTY() TArray<TObjectPtr<UItemDefinition>> DefaultItems;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintPure, Category = "Tail") ETailMatchPhase GetMatchPhase() const { return MatchPhase; }
@@ -34,7 +36,13 @@ public:
 
 	UPROPERTY(BlueprintAssignable) FOnTailMatchPhaseChanged OnMatchPhaseChanged;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Tail") TArray<int32> Rankings;
+
 protected:
+	UFUNCTION(BlueprintImplementableEvent) void OnCatch(ATailPlayerState* Attacker, ATailPlayerState* Victim, float Amount, bool bCorrectTarget);
+	UFUNCTION(BlueprintImplementableEvent) void OnEliminated(ATailPlayerState* Eliminated);
+	UFUNCTION(BlueprintImplementableEvent) void OnChainChanged(FName Cause);
+	UFUNCTION(BlueprintImplementableEvent) void OnMatchEnded(ATailPlayerState* Winner);
 	UFUNCTION() void OnRep_MatchPhase();
 
 	UPROPERTY(ReplicatedUsing = OnRep_MatchPhase) ETailMatchPhase MatchPhase = ETailMatchPhase::Lobby;

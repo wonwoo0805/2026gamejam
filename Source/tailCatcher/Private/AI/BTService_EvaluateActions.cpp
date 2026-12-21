@@ -1,5 +1,10 @@
 #include "AI/BTService_EvaluateActions.h"
-#include "AIController.h"
+#include "AI/TailAIController.h"
+#include "Character/TailCharacter.h"
+#include "Character/TailStatusComponent.h"
+#include "Player/TailPlayerState.h"
+#include "Items/ItemDefinition.h"
+#include "World/VendingMachine.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "DrawDebugHelpers.h"
@@ -40,24 +45,32 @@ void UBTService_EvaluateActions::TickNode(UBehaviorTreeComponent& OwnerComp, uin
 	APawn* SelfPawn = AICon ? AICon->GetPawn() : nullptr;
 	if (!SelfPawn || !BB) return;
 
-	// TODO: ATailCharacter / ATailPlayerState 캐스팅 후 생존, 스턴, 캐스팅 상태 체크
-	// if (!PS->IsAlive() || Char->IsStunned() || Char->IsCasting()) return;
+	ATailAIController* Bot = Cast<ATailAIController>(AICon);
+	ATailCharacter* Character = Bot ? Bot->GetTailCharacter() : nullptr;
+	ATailPlayerState* PS = Character ? Character->GetTailPlayerState() : nullptr;
+	if (!PS || (!Character->CanAct() && !Character->IsVending()))
+	{
+		BB->SetValueAsEnum(CurrentActionKey.SelectedKeyName, uint8(ETailBotAction::None));
+		return;
+	}
 
-	const float RemainingTime = 60.f; // TODO: PS->GetRemainingTime()
-	const bool bHasItem = false;      // TODO: PS->GetCurrentItem() != nullptr
-
-	// 1. 주변 인지 (TODO: 아래 3개는 GameMode/World 스캔 함수로 채우기)
-	// - Target: 시야 내 + 투명 아님 + GetDisplayColor() == 내 목표의 진짜 색깔
-	// - Chaser: GameMode에서 진짜 추격자 조회 후, 거리 < DangerRange && 나를 향해 이동 중(Dot > 0.5)
-	// - Vending: 쿨타임 안 돈 자판기 중 가장 가까운 것
-	AActor* PerceivedTarget = nullptr;
-	AActor* ThreatChaser = nullptr;
-	AActor* BestVending = nullptr;
+	// 1. 실제 인벤토리와 시야를 기준으로 판단한다. 위장 색에 속을 수 있다.
+	const float RemainingTime = PS->GetRemainingTime();
+	const bool bHasItem = PS->GetItemInSlot(0) || PS->GetItemInSlot(1);
+	AActor* PerceivedTarget = Bot->FindVisibleTarget(SightRange);
+	AActor* ThreatChaser = Bot->FindThreat(DangerRange);
+	if (Character->IsVending())
+	{
+		if (!ThreatChaser) return;
+		Bot->BotCancelVending();
+	}
+	AActor* BestVending = PS->HasEmptySlot() ? Bot->FindNearestReadyVending() : nullptr;
 
 	// 2. 행동별 점수 계산
 	float FleeScore    = CalcFleeScore(SelfPawn, ThreatChaser, RemainingTime);
 	float ChaseScore   = CalcChaseScore(SelfPawn, PerceivedTarget);
-	float VendingScore = CalcVendingScore(SelfPawn, BestVending, RemainingTime, FleeScore, bHasItem);
+	float VendingScore = CalcVendingScore(SelfPawn, BestVending, RemainingTime, FleeScore, !PS->HasEmptySlot());
+	if (ThreatChaser && Character->GetStatus()->HasStatus(ETailStatus::HitBoost)) FleeScore = 2.f;
 	float RoamScore    = 0.2f;
 
 	// 3. 아이템은 이동 판단과 별개로 조건 맞으면 바로 사용
@@ -146,10 +159,10 @@ float UBTService_EvaluateActions::CalcChaseScore(const APawn* SelfPawn, const AA
 	return FMath::Lerp(0.55f, 0.90f, Proximity);
 }
 
-float UBTService_EvaluateActions::CalcVendingScore(const APawn* SelfPawn, const AActor* Vending, float RemainingTime, float FleeScore, bool bHasItem) const
+float UBTService_EvaluateActions::CalcVendingScore(const APawn* SelfPawn, const AActor* Vending, float RemainingTime, float FleeScore, bool bInventoryFull) const
 {
-	// 아이템 있거나, 자판기 없거나, 시간 마진 부족하면 컷
-	if (bHasItem || !Vending || RemainingTime <= MinTimeForVending) return 0.f;
+	// 빈 슬롯이 없거나, 자판기 없거나, 시간 마진 부족하면 컷
+	if (bInventoryFull || !Vending || RemainingTime <= MinTimeForVending) return 0.f;
 
 	// 추격자 가까운데 캐스팅하면 자살행위
 	if (FleeScore > 0.5f) return 0.f;
@@ -166,8 +179,26 @@ float UBTService_EvaluateActions::CalcVendingScore(const APawn* SelfPawn, const 
 
 void UBTService_EvaluateActions::TryUseHeldItem(APawn* SelfPawn, AActor* Target, AActor* Chaser, float FleeScore) const
 {
-	// TODO: 아이템 타입별 사용 분기
-	// 1. 즉시 사용형 (초콜릿, 리버스, ?카드, 와다닥) -> 바로 TryUseItem
-	// 2. 방어/도주형 (유체화, 투명화, 텔레포트, 반격) -> FleeScore > 0.75f일 때
-	// 3. 공격/추격형 (바나나, 그래플링 훅) -> Target != nullptr && 거리/시야 조건 맞을 때
+	ATailAIController* Bot = Cast<ATailAIController>(SelfPawn->GetController());
+	if (!Bot) return;
+	const ATailPlayerState* PS = Bot->GetPlayerState<ATailPlayerState>();
+	for (int32 Slot = 0; Slot < 2; ++Slot)
+	{
+		const UItemDefinition* Item = PS->GetItemInSlot(Slot);
+		if (!Item) continue;
+		if (Item->Targeting != EItemTargeting::Self && (!Target || SelfPawn->GetDistanceTo(Target) > Item->Range)) continue;
+		switch (Item->Kind)
+		{
+		case ETailItem::Fluid:
+		case ETailItem::Invisible:
+		case ETailItem::Counter:
+		case ETailItem::Disguise:
+		case ETailItem::Teleport:
+			if (!Chaser && FleeScore < 0.75f) continue;
+			break;
+		case ETailItem::RevealTarget: continue;
+		default: break;
+		}
+		if (Bot->UseItemOn(Slot, Target)) break;
+	}
 }

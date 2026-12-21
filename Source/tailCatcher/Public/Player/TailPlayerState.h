@@ -33,6 +33,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Tail") FLinearColor GetTrueColor() const { return TrueColor; }
 
 	// ===== 서버 전용 =====
+	void AuthResetInventory(int32 Slots);
 	void AuthInitIdentity(int32 InNumber, const FLinearColor& InColor);
 	/** GameMode::ModifyTime만 호출. 값을 다시 찍어 복제 */
 	void AuthSetRemainingTime(float NewRemaining, bool bRunning);
@@ -40,6 +41,7 @@ public:
 	void AuthSetAlive(bool bNewAlive);
 	void AuthSetFakeColor(const FLinearColor& InFakeColor);
 	void AuthClearFakeColor();
+	void AuthDisguise(const FLinearColor& Color, float Duration);
 	/** 빈 칸에 넣음. 빈 칸이 없으면 false */
 	bool AuthAddItem(UItemDefinition* Item);
 	void AuthRemoveItem(int32 SlotIndex);
@@ -52,6 +54,7 @@ public:
 	UPROPERTY(BlueprintAssignable) FOnTailColorChanged OnColorChanged;
 
 protected:
+	FTimerHandle DisguiseTimer;
 	// 리슨 서버 호스트에서는 OnRep이 자동 호출되지 않으므로 Auth 함수에서 직접 호출한다.
 	UFUNCTION() void OnRep_TimeSync();
 	UFUNCTION() void OnRep_Target();

@@ -1,0 +1,138 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Engine/Engine.h"
+#include "EngineUtils.h"
+#include "AI/TailAIController.h"
+#include "BrainComponent.h"
+#include "UI/TailHUD.h"
+#include "Game/TailGameMode.h"
+#include "Game/TailGameState.h"
+#include "Character/TailCharacter.h"
+#include "Character/TailStatsComponent.h"
+#include "Character/TailStatusComponent.h"
+#include "Core/TailGameConfig.h"
+#include "Player/TailPlayerState.h"
+#include "Items/ItemDefinition.h"
+#include "World/VendingMachine.h"
+
+// Run in a fresh standalone game with ?game=/Script/tailCatcher.TailGameMode.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTailMatchTest, "TailCatcher.Match.Rules",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FTailMatchTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = nullptr;
+	for (const FWorldContext& Context : GEngine->GetWorldContexts())
+	{
+		if (Context.WorldType == EWorldType::Game) World = Context.World();
+	}
+	ATailGameMode* GM = World ? World->GetAuthGameMode<ATailGameMode>() : nullptr;
+	if (!TestNotNull(TEXT("Tail game mode"), GM) || World->GetNetMode() != NM_Standalone) return false;
+	ATailGameState* GS = World->GetGameState<ATailGameState>();
+	if (!GS || GS->GetMatchPhase() != ETailMatchPhase::Lobby) return false;
+	UTailGameConfig* Config = const_cast<UTailGameConfig*>(GM->GetConfig());
+	if (!TestNotNull(TEXT("Config"), Config)) return false;
+	const float Countdown = Config->CountdownTime;
+	Config->CountdownTime = 0.f;
+	GM->StartTailMatch();
+	Config->CountdownTime = Countdown;
+	const auto Players = GM->GetAlivePlayers();
+	if (!TestEqual(TEXT("Bot fill"), Players.Num(), 4)) return false;
+	if (!TestEqual(TEXT("Default items"), GS->DefaultItems.Num(), 12)) return false;
+	if (World->GetMapName().EndsWith(TEXT("Level_Backroom")))
+	{
+		int32 Machines = 0;
+		for (TActorIterator<AVendingMachine> It(World); It; ++It) ++Machines;
+		TestEqual(TEXT("Backroom vending machines"), Machines, 6);
+	}
+	APlayerController* PC = World->GetFirstPlayerController();
+	TestTrue(TEXT("HUD assigned"), PC && Cast<ATailHUD>(PC->GetHUD()) != nullptr);
+	int32 RunningBots = 0;
+	for (TActorIterator<ATailAIController> It(World); It; ++It)
+	{
+		if (It->GetBrainComponent() && It->GetBrainComponent()->IsRunning()) ++RunningBots;
+	}
+	TestEqual(TEXT("Bots running behavior trees"), RunningBots, Players.Num() - 1);
+	ATailPlayerState* A = Players[0];
+	ATailPlayerState* B = Players[1];
+	ATailPlayerState* C = Players[2];
+	ATailPlayerState* D = Players[3];
+	auto* Attacker = CastChecked<ATailCharacter>(A->GetPawn());
+	auto* Victim = CastChecked<ATailCharacter>(B->GetPawn());
+	TestTrue(TEXT("Can act"), Attacker->CanAct());
+	TestEqual(TEXT("Initial target"), A->GetTargetPlayerState(), B);
+	TestEqual(TEXT("Chaser"), GM->GetChaserOf(B), A);
+	GM->ReverseChain();
+	TestEqual(TEXT("Reverse"), A->GetTargetPlayerState(), D);
+	GM->ReverseChain();
+	const float Initial = Config->StartingTime;
+	GM->ResolveCatch(Attacker, Victim);
+	TestEqual(TEXT("Steal"), A->GetRemainingTime(), Initial + Config->StealAmount);
+	TestEqual(TEXT("Victim"), B->GetRemainingTime(), Initial - Config->StealAmount);
+	TestTrue(TEXT("Boost"), Victim->GetStats()->GetStat(ETailStat::MoveSpeed) > Config->BaseMoveSpeed);
+	GM->ResolveCatch(Attacker, CastChecked<ATailCharacter>(C->GetPawn()));
+	TestEqual(TEXT("Penalty"), C->GetRemainingTime(), Initial + Config->PenaltyAmount);
+	Victim->GetStatus()->AuthAddStatus(ETailStatus::Invincible, 1.f);
+	const float Before = A->GetRemainingTime();
+	GM->ResolveCatch(Attacker, Victim);
+	TestEqual(TEXT("Invincibility"), A->GetRemainingTime(), Before);
+	Victim->GetStatus()->AuthRemoveStatus(ETailStatus::Invincible);
+	Victim->GetStatus()->AuthAddStatus(ETailStatus::Counter, 30.f);
+	GM->ResolveCatch(Attacker, Victim);
+	TestTrue(TEXT("Counter stun"), Attacker->IsStunned());
+	Attacker->GetStatus()->AuthRemoveStatus(ETailStatus::Stunned);
+
+	AVendingMachine* Machine = World->SpawnActor<AVendingMachine>(Attacker->GetActorLocation(), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Spawn vending"), Machine)) return false;
+	TestTrue(TEXT("Begin vending"), Attacker->TryStartVending(Machine));
+	TestFalse(TEXT("Busy"), Machine->IsReady());
+	Attacker->AuthOnHit(Victim);
+	TestTrue(TEXT("Hit cancels vending"), Machine->IsReady());
+	// 0초 채널링으로 완료 경로, 기본 아이템 추첨, 리필을 함께 확인한다.
+	{
+		TGuardValue<float> Instant(Config->VendingChannelTime, 0.f);
+		TestTrue(TEXT("Start instant vending"), Attacker->TryStartVending(Machine));
+		TestTrue(TEXT("Vending award"), GS->DefaultItems.Contains(A->GetItemInSlot(0)));
+		TestTrue(TEXT("Refill started"), !Machine->IsReady() && Machine->GetRefillProgress() < 0.01f);
+		A->AuthRemoveItem(0);
+	}
+	TestTrue(TEXT("Add cast item"), A->AuthAddItem(GS->DefaultItems[1]));
+	TestTrue(TEXT("Begin cast"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
+	Attacker->AuthOnHit(Victim);
+	TestTrue(TEXT("Interrupted cast keeps item"), !Attacker->IsCasting() && A->GetItemInSlot(0) == GS->DefaultItems[1]);
+	A->AuthRemoveItem(0);
+	TestTrue(TEXT("Add item"), A->AuthAddItem(GS->DefaultItems[0]));
+	TestTrue(TEXT("Use fluid"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
+	TestTrue(TEXT("Effect and consumption"), Attacker->IsInvincible() && !A->GetItemInSlot(0));
+
+	TestTrue(TEXT("Add grapple"), A->AuthAddItem(GS->DefaultItems.Last()));
+	TestFalse(TEXT("Reject missing grapple target"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
+	TestTrue(TEXT("Invalid target keeps item"), A->GetItemInSlot(0) == GS->DefaultItems.Last());
+
+	const float Left = B->GetRemainingTime();
+	TestEqual(TEXT("Bounded transfer"), GM->TransferTime(B, A, 1000.f), Left);
+	TestFalse(TEXT("Expired pawn cannot act"), Victim->CanAct());
+	TestEqual(TEXT("Expired clock cannot be revived"), GM->ModifyTime(B, 5.f, ETimeChangeReason::Item), 0.f);
+
+	// 새 GameMode는 판정 중 Pawn을 파괴하지 않고 0.1초 단위로 탈락을 처리한다.
+	const int32 WinnerNumber = A->GetTailNumber();
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([this, GM, A, C, D]()
+	{
+		if (GM->GetAlivePlayers().Num() > 3) return false;
+		TestEqual(TEXT("Chain repair"), A->GetTargetPlayerState(), C);
+		GM->ModifyTime(C, -1000.f, ETimeChangeReason::Admin);
+		const float Expected = A->GetRemainingTime() + D->GetRemainingTime();
+		GM->TransferTime(D, A, 1000.f);
+		TestEqual(TEXT("Winner clock"), A->GetRemainingTime(), Expected, 0.001f);
+		return true;
+	}, [this]() { AddError(TEXT("Timed out waiting for elimination")); return true; }));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([this, GS, WinnerNumber]()
+	{
+		if (GS->GetMatchPhase() != ETailMatchPhase::Ended) return false;
+		TestTrue(TEXT("Rankings"), GS->Rankings.Num() == 4 && GS->Rankings[0] == WinnerNumber);
+		return true;
+	}, [this]() { AddError(TEXT("Timed out waiting for results")); return true; }));
+	return true;
+}
+#endif
