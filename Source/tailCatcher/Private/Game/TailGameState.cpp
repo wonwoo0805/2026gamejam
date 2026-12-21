@@ -46,6 +46,7 @@ void ATailGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ATailGameState, MatchPhase);
 	DOREPLIFETIME(ATailGameState, PhaseEndServerTime);
 	DOREPLIFETIME(ATailGameState, Rankings);
+	DOREPLIFETIME(ATailGameState, ChainOrder);
 }
 
 float ATailGameState::GetPhaseTimeRemaining() const
@@ -102,3 +103,13 @@ void ATailGameState::Multicast_OnMatchEnded_Implementation(ATailPlayerState* Win
 	OnMatchEnded(Winner);
 	TailScreenLog(FString::Printf(TEXT("승자: %s"), Winner ? *Winner->GetPlayerName() : TEXT("없음")), FColor::Cyan);
 }
+
+void ATailGameState::AuthSetChainOrder(const TArray<TObjectPtr<ATailPlayerState>>& NewOrder)
+{
+	if (!HasAuthority()) return;
+	ChainOrder = NewOrder;
+	OnRep_ChainOrder();
+	ForceNetUpdate();
+}
+
+void ATailGameState::OnRep_ChainOrder() { OnChainOrderChanged.Broadcast(); }

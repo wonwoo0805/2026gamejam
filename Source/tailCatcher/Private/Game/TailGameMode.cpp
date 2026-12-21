@@ -191,6 +191,8 @@ TArray<ATailPlayerState*> ATailGameMode::GetAlivePlayers() const
 void ATailGameMode::ReverseChain()
 {
 	Algo::Reverse(Chain);
+	Algo::Reverse(DisplayOrder);
+	PushDisplayOrder();
 	RefreshTargets();
 	if (IsMatchInProgress()) GetGameState<ATailGameState>()->Multicast_OnChainChanged(TEXT("Reverse"));
 }
@@ -201,6 +203,11 @@ void ATailGameMode::ShuffleChain()
 	{
 		Chain.Swap(i, FMath::RandRange(0, i));
 	}
+	TArray<TObjectPtr<ATailPlayerState>> Dead;
+	for (const TObjectPtr<ATailPlayerState>& PS : DisplayOrder) { if (PS && !Chain.Contains(PS)) Dead.Add(PS); }
+	DisplayOrder = Chain;
+	DisplayOrder.Append(Dead);
+	PushDisplayOrder();
 	RefreshTargets();
 	if (IsMatchInProgress()) GetGameState<ATailGameState>()->Multicast_OnChainChanged(TEXT("Shuffle"));
 }
@@ -280,12 +287,17 @@ ATailAIController* ATailGameMode::SpawnBot()
 void ATailGameMode::InitPlayersForMatch()
 {
 	const float StartTime = Config ? Config->StartingTime : 120.f;
+	TArray<FLinearColor> Colors = Config->PlayerColors;
+	for (int32 i = Colors.Num() - 1; i > 0; --i) Colors.Swap(i, FMath::RandRange(0, i));
+	int32 ColorIndex = 0;
 	for (APlayerState* RawPS : GameState->PlayerArray)
 	{
 		ATailPlayerState* PS = Cast<ATailPlayerState>(RawPS);
 		if (!PS) continue;
 
 		AssignIdentity(PS);
+		const FLinearColor Color = Colors.IsValidIndex(ColorIndex) ? Colors[ColorIndex++] : FLinearColor::MakeRandomColor();
+		PS->AuthInitIdentity(PS->GetTailNumber(), Color);
 		PS->AuthSetAlive(true);
 		PS->AuthResetInventory(Config->InventorySlots);
 		PS->AuthSetRemainingTime(StartTime, false); // 카운트다운 동안은 멈춤
@@ -300,6 +312,7 @@ void ATailGameMode::InitPlayersForMatch()
 void ATailGameMode::BuildChain()
 {
 	Chain.Reset();
+	DisplayOrder.Reset();
 	EliminationOrder.Reset();
 	for (APlayerState* RawPS : GameState->PlayerArray)
 	{
@@ -437,4 +450,9 @@ void ATailGameMode::EndTailMatch(ATailPlayerState* Winner)
 		}), 10.f, false);
 	}
 	UE_LOG(LogTail, Log, TEXT("경기 종료. 승자: %s"), Winner ? *Winner->GetPlayerName() : TEXT("없음"));
+}
+
+void ATailGameMode::PushDisplayOrder()
+{
+	if (ATailGameState* GS = GetGameState<ATailGameState>()) GS->AuthSetChainOrder(DisplayOrder);
 }
