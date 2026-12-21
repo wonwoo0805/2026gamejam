@@ -9,6 +9,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTailChainOrderChanged);
 
 class ATailPlayerState;
 class UItemDefinition;
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnTailCatch, ATailPlayerState*, Attacker, ATailPlayerState*, Victim, float, Amount, bool, bCorrectTarget);
 
 UCLASS()
 class TAILCATCHER_API ATailGameState : public AGameStateBase
@@ -43,6 +44,8 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_ChainOrder, BlueprintReadOnly, Category = "Tail") TArray<TObjectPtr<ATailPlayerState>> ChainOrder;
 	UPROPERTY(BlueprintAssignable) FOnTailChainOrderChanged OnChainOrderChanged;
 	void AuthSetChainOrder(const TArray<TObjectPtr<ATailPlayerState>>& NewOrder);
+
+	UPROPERTY(BlueprintAssignable) FOnTailCatch OnCatchEvent;
 
 protected:
 	UFUNCTION(BlueprintImplementableEvent) void OnCatch(ATailPlayerState* Attacker, ATailPlayerState* Victim, float Amount, bool bCorrectTarget);
