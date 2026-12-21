@@ -69,8 +69,8 @@ public:
 	UFUNCTION(Server, Reliable) void Server_CancelVending();
 
 	// ===== 서버가 호출하는 효과 =====
-	/** ResolveCatch 이후: 피격 가속 부여 + 뽑기/캐스팅 취소 */
-	void AuthOnHit(ATailCharacter* Attacker);
+	/** 모든 피격은 통과 및 행동 취소, 올바른 목표 피격만 가속 */
+	void AuthOnHit(ATailCharacter* Attacker, bool bCorrectTarget);
 	/** 텔레포트 (과자 봉지, 반격 함정의 강제 이동). 화면 페이드는 클라이언트에서 */
 	bool AuthTeleportTo(const FVector& Location, const FRotator& Rotation);
 
@@ -96,6 +96,8 @@ protected:
 	void ApplyColorFromPlayerState();
 	UFUNCTION() void HandleColorChanged();
 	UFUNCTION() void HandleStatusChanged(uint8 OldFlags, uint8 NewFlags);
+	UFUNCTION() void UpdatePawnCollision();
+	void EndPenaltyPassThrough();
 
 	void OnVendingComplete();
 	void OnItemCastComplete();
@@ -136,6 +138,9 @@ protected:
 	FVector PendingAimDir = FVector::ZeroVector;
 	TWeakObjectPtr<AActor> PendingTargetActor;
 	FTimerHandle ItemCastTimer;
+
+	UPROPERTY(ReplicatedUsing = UpdatePawnCollision) bool bPenaltyPassThrough = false;
+	FTimerHandle PenaltyPassThroughTimer;
 
 	/** 피격 가속 이속 수정치 핸들 */
 	int32 HitBoostModifierHandle = 0;

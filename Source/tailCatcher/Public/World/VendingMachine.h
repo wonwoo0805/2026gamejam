@@ -7,10 +7,9 @@
 
 class ATailCharacter;
 class UItemDefinition;
-class UStaticMeshComponent;
-class USphereComponent;
 
-UCLASS()
+// 낙하 충돌에 사용할 루트와 외형은 자식 블루프린트에서 지정한다.
+UCLASS(Abstract)
 class TAILCATCHER_API AVendingMachine : public AActor
 {
 	GENERATED_BODY()
@@ -39,9 +38,6 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent) void OnDispensed();
 	UFUNCTION() void OnRep_CurrentUser();     // 뽑는 중 불빛/소리 켜기
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_PlayDispense();
-
-	UPROPERTY(VisibleAnywhere, Category = "Components") TObjectPtr<UStaticMeshComponent> Mesh;
-	UPROPERTY(VisibleAnywhere, Category = "Components") TObjectPtr<USphereComponent> InteractSphere;
 
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentUser) TObjectPtr<ATailCharacter> CurrentUser;
 	UPROPERTY(Replicated) float RefillDuration = 30.f;

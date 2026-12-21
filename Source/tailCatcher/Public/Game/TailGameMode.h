@@ -10,7 +10,6 @@ class UTailGameConfig;
 class ATailPlayerState;
 class ATailCharacter;
 class ATailAIController;
-class AVendingMachine;
 
 UCLASS()
 class TAILCATCHER_API ATailGameMode : public AGameModeBase
@@ -49,10 +48,17 @@ public:
 	FTransform FindRandomSpawnTransform() const;
 
 protected:
+	/** 서버에서 카운트다운이 끝난 뒤 맵별 이벤트를 시작한다. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Tail|Match")
+	void OnTailMatchStarted();
+
+	/** 결과 화면으로 전환할 때 맵별 타이머를 정리한다. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Tail|Match")
+	void OnTailMatchEnded();
+
 	void AssignIdentity(ATailPlayerState* PS);   // 번호와 색 부여
 	void SpawnBotsToFill();                       // 사람 수가 FillBotsTo보다 적으면 채움
 	ATailAIController* SpawnBot();
-	void SpawnVendingMachines();                  // 태그 "VendingSpawn"이 붙은 TargetPoint 중 무작위
 	void InitPlayersForMatch();                   // 시간, 스탯 초기화
 
 	void BuildChain();
@@ -72,8 +78,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Tail") TObjectPtr<UTailGameConfig> Config;
 	UPROPERTY(EditDefaultsOnly, Category = "Tail") TSubclassOf<ATailAIController> BotControllerClass;
 	UPROPERTY(EditDefaultsOnly, Category = "Tail") TSubclassOf<ATailCharacter> BotPawnClass;
-	UPROPERTY(EditDefaultsOnly, Category = "Tail") TSubclassOf<AVendingMachine> VendingMachineClass;
-	UPROPERTY(EditDefaultsOnly, Category = "Tail") FName VendingSpawnTag = TEXT("VendingSpawn");
 
 	/** 꼬리 순서. i의 목표 = Chain[(i+1)%N], 추격자 = Chain[(i-1+N)%N]. 서버 전용 */
 	UPROPERTY() TArray<TObjectPtr<ATailPlayerState>> Chain;
