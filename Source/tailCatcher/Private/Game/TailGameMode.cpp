@@ -1,4 +1,5 @@
 #include "Game/TailGameMode.h"
+#include "Game/TailGameInstance.h"
 #include "Game/TailGameState.h"
 #include "Player/TailPlayerState.h"
 #include "Player/TailPlayerController.h"
@@ -10,6 +11,7 @@
 #include "TimerManager.h"
 #include "Core/TailGameConfig.h"
 #include "Algo/Reverse.h"
+#include "Engine/NetDriver.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerController.h"
@@ -33,7 +35,10 @@ void ATailGameMode::PreLogin(const FString& Options, const FString& Address, con
 {
 	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
 	if (!ErrorMessage.IsEmpty()) return;
-	if (GetNumPlayers() >= (Config ? Config->MaxPlayers : 8)) ErrorMessage = TEXT("Match full");
+	const UTailGameInstance* GI = GetGameInstance<UTailGameInstance>();
+	const int32 ReservedBots = GI ? GI->BotCount : 0;
+	const int32 MaxHumans = (Config ? Config->MaxPlayers : 8) - ReservedBots;
+	if (GetNumPlayers() >= MaxHumans) ErrorMessage = TEXT("Match full");
 	else if (GetGameState<ATailGameState>()->GetMatchPhase() != ETailMatchPhase::Lobby) ErrorMessage = TEXT("Match already started");
 }
 
@@ -43,6 +48,10 @@ void ATailGameMode::PostLogin(APlayerController* NewPlayer)
 	if (ATailPlayerState* PS = NewPlayer ? NewPlayer->GetPlayerState<ATailPlayerState>() : nullptr)
 	{
 		AssignIdentity(PS);
+	}
+	if (UTailGameInstance* GI = GetGameInstance<UTailGameInstance>(); GI && GetNumPlayers() >= GI->GetPendingHumanCount())
+	{
+		GI->ClearPendingHumanCount();
 	}
 }
 
@@ -68,7 +77,7 @@ void ATailGameMode::StartTailMatch()
 	ATailGameState* GS = GetGameState<ATailGameState>();
 	if (!GS || GS->GetMatchPhase() != ETailMatchPhase::Lobby)
 	{
-		UE_LOG(LogTail, Warning, TEXT("StartTailMatch: 로비 상태가 아니라서 무시"));
+		UE_LOG(LogTail, Verbose, TEXT("StartTailMatch: 로비 상태가 아니라서 무시"));
 		return;
 	}
 	if (!Config)
@@ -76,16 +85,35 @@ void ATailGameMode::StartTailMatch()
 		Config = NewObject<UTailGameConfig>(this);
 	}
 
-	SpawnBotsToFill();
-	InitPlayersForMatch();
-	BuildChain();
-	if (Chain.Num() < FMath::Max(2, Config->MinPlayers))
+	UTailGameInstance* GI = GetGameInstance<UTailGameInstance>();
+	const int32 Bots = GI ? GI->BotCount : 0;
+	const int32 Humans = GetNumPlayers();
+	// 이동 중 연결이 끊긴 참가자는 서버의 초기 접속 제한 시간이 지나면 기다리지 않는다.
+	const UNetDriver* Driver = GetWorld()->GetNetDriver();
+	const bool bWaitingForPlayers = GI && Humans < GI->GetPendingHumanCount()
+		&& Driver && GetWorld()->GetRealTimeSeconds() < Driver->InitialConnectTimeout;
+	if (bWaitingForPlayers || !Config->CanStartWith(Humans, Bots))
 	{
-		UE_LOG(LogTail, Warning, TEXT("경기 시작에 필요한 캐릭터가 부족합니다."));
-		for (ATailPlayerState* PS : Chain) PS->AuthSetTarget(nullptr);
-		Chain.Reset();
+		UE_LOG(LogTail, Log, TEXT("경기 시작 대기 (플레이어 %d명, 선택한 봇 %d명)"), Humans, Bots);
 		return;
 	}
+
+	// 맵 이동 중 아직 캐릭터를 받지 못한 플레이어가 있으면 봇도 생성하지 않는다.
+	int32 ReadyHumans = 0;
+	int32 ExistingBots = 0;
+	for (APlayerState* PS : GS->PlayerArray)
+	{
+		if (!PS || PS->IsOnlyASpectator()) continue;
+		if (!Cast<ATailPlayerState>(PS) || !Cast<ATailCharacter>(PS->GetPawn())) return;
+		if (PS->IsABot()) ++ExistingBots;
+		else ++ReadyHumans;
+	}
+	if (ReadyHumans != Humans || ExistingBots > Bots) return;
+	if (!SpawnLobbyBots(Bots - ExistingBots)) return;
+
+	if (GI) GI->ClearPendingHumanCount();
+	InitPlayersForMatch();
+	BuildChain();
 	BeginCountdown();
 }
 
@@ -168,6 +196,24 @@ float ATailGameMode::TransferTime(ATailPlayerState* From, ATailPlayerState* To, 
 	return Moved;
 }
 
+void ATailGameMode::ApplyWatchoki(ATailCharacter* User)
+{
+	TArray<ATailPlayerState*> Contributors;
+	float Total = 0.f;
+	for (ATailPlayerState* Player : GetAlivePlayers())
+	{
+		const float Paid = -ModifyTime(Player, -5.f, ETimeChangeReason::Item, User);
+		if (Paid <= 0.f) continue;
+		Contributors.Add(Player);
+		Total += Paid;
+	}
+	if (Contributors.IsEmpty()) return;
+
+	// 사용 전부터 0초였던 사람은 제외하되, 이번 차감으로 0초가 된 사람도 당첨될 수 있다.
+	ATailPlayerState* Recipient = Contributors[FMath::RandHelper(Contributors.Num())];
+	Recipient->AuthSetRemainingTime(Recipient->GetRemainingTime() + Total, true);
+}
+
 // ===== 꼬리 순서 =====
 ATailPlayerState* ATailGameMode::GetChaserOf(const ATailPlayerState* PS) const
 {
@@ -232,17 +278,26 @@ void ATailGameMode::AssignIdentity(ATailPlayerState* PS)
 	PS->AuthInitIdentity(Number, Color);
 }
 
-void ATailGameMode::SpawnBotsToFill()
+bool ATailGameMode::SpawnLobbyBots(int32 Count)
 {
-	const int32 Humans = GameState ? GameState->PlayerArray.Num() : 0;
-	const int32 MinP = Config ? Config->MinPlayers : 4;
-	const int32 MaxP = Config ? Config->MaxPlayers : 8;
-	const int32 Target = FMath::Clamp(Config ? Config->FillBotsTo : MinP, MinP, MaxP);
-
-	for (int32 i = Humans; i < Target; ++i)
+	TArray<ATailAIController*> Spawned;
+	for (int32 i = 0; i < Count; ++i)
 	{
-		SpawnBot();
+		ATailAIController* AI = SpawnBot();
+		if (!AI)
+		{
+			// 일부만 생성된 경우 재시도할 때 중복되지 않도록 되돌린다.
+			for (ATailAIController* Bot : Spawned)
+			{
+				if (APawn* Pawn = Bot->GetPawn()) Pawn->Destroy();
+				Bot->Destroy();
+			}
+			UE_LOG(LogTail, Error, TEXT("봇 생성 실패 (%d/%d)"), i, Count);
+			return false;
+		}
+		Spawned.Add(AI);
 	}
+	return true;
 }
 
 ATailAIController* ATailGameMode::SpawnBot()
@@ -270,16 +325,14 @@ ATailAIController* ATailGameMode::SpawnBot()
 	}
 	AI->Possess(Pawn);
 
-	if (ATailPlayerState* PS = AI->GetPlayerState<ATailPlayerState>())
+	ATailPlayerState* PS = AI->GetPlayerState<ATailPlayerState>();
+	if (!PS || PS->GetPawn() != Pawn)
 	{
-		PS->SetIsABot(true);
-		PS->SetPlayerName(FString::Printf(TEXT("Bot %d"), NextTailNumber));
-		AssignIdentity(PS);
+		Pawn->Destroy();
+		AI->Destroy();
+		return nullptr;
 	}
-	else
-	{
-		UE_LOG(LogTail, Error, TEXT("봇에 PlayerState가 없음: TailAIController 생성자에 bWantsPlayerState = true 확인"));
-	}
+	PS->SetIsABot(true);
 	return AI;
 }
 
@@ -292,9 +345,10 @@ void ATailGameMode::InitPlayersForMatch()
 	for (APlayerState* RawPS : GameState->PlayerArray)
 	{
 		ATailPlayerState* PS = Cast<ATailPlayerState>(RawPS);
-		if (!PS) continue;
+		if (!PS || PS->IsOnlyASpectator()) continue;
 
 		AssignIdentity(PS);
+		if (PS->IsABot()) PS->SetPlayerName(FString::Printf(TEXT("Bot %d"), PS->GetTailNumber()));
 		const FLinearColor Color = Colors.IsValidIndex(ColorIndex) ? Colors[ColorIndex++] : FLinearColor::MakeRandomColor();
 		PS->AuthInitIdentity(PS->GetTailNumber(), Color);
 		PS->AuthSetAlive(true);
@@ -316,7 +370,7 @@ void ATailGameMode::BuildChain()
 	for (APlayerState* RawPS : GameState->PlayerArray)
 	{
 		ATailPlayerState* PS = Cast<ATailPlayerState>(RawPS);
-		if (PS && PS->IsAlive() && PS->GetPawn()) Chain.Add(PS);
+		if (PS && !PS->IsOnlyASpectator() && PS->IsAlive() && PS->GetPawn()) Chain.Add(PS);
 	}
 	ShuffleChain(); // 내부에서 RefreshTargets
 	UE_LOG(LogTail, Log, TEXT("꼬리 순서 생성: %d명"), Chain.Num());

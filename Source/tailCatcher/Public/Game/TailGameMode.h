@@ -23,17 +23,19 @@ public:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 
-	/** 로비에서 호스트가 시작 버튼을 누르면 호출 */
+	/** 경기 맵에서 방장이 시작을 요청하면 호출 */
 	UFUNCTION(BlueprintCallable, Category = "Tail") void StartTailMatch();
 	UFUNCTION(BlueprintPure, Category = "Tail") bool IsMatchInProgress() const;
 
 	// ===== 판정 =====
 	/** 근접 타격과 바나나 명중이 모두 여기로 온다 */
 	void ResolveCatch(ATailCharacter* Attacker, ATailCharacter* Victim);
-	/** 모든 시간 변경의 유일한 통로. 실제로 바뀐 양을 반환. 0초가 되면 다음 탈락 검사에서 처리 */
+	/** 실제로 바뀐 양을 반환. 0초가 되면 다음 탈락 검사에서 처리 */
 	float ModifyTime(ATailPlayerState* PS, float Delta, ETimeChangeReason Reason, AActor* InInstigator = nullptr);
 	/** From에서 To로 min(Amount, From 남은 시간)만큼 이동. 실제 이동량 반환 */
 	float TransferTime(ATailPlayerState* From, ATailPlayerState* To, float Amount, ETimeChangeReason Reason = ETimeChangeReason::Steal);
+	/** 와쵸키 사용 시 전원에게서 시간을 걷은 뒤 참가자 한 명에게 전액 지급 */
+	void ApplyWatchoki(ATailCharacter* User);
 
 	// ===== 꼬리 순서 =====
 	/** 나를 쫓는 사람 (봇 도망 판단용) */
@@ -57,7 +59,7 @@ protected:
 	void OnTailMatchEnded();
 
 	void AssignIdentity(ATailPlayerState* PS);   // 번호와 색 부여
-	void SpawnBotsToFill();                       // 사람 수가 FillBotsTo보다 적으면 채움
+	bool SpawnLobbyBots(int32 Count);
 	ATailAIController* SpawnBot();
 	void InitPlayersForMatch();                   // 시간, 스탯 초기화
 

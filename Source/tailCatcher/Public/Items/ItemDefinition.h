@@ -23,6 +23,12 @@ class TAILCATCHER_API UItemDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	// GameState가 양쪽에 같은 이름으로 생성한 기본 아이템을 인벤토리와 사용 연출 RPC에서 참조한다.
+	virtual bool IsSupportedForNetworking() const override
+	{
+		return HasAnyFlags(RF_DefaultSubObject) || Super::IsSupportedForNetworking();
+	}
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Use") ETailItem Kind = ETailItem::Custom;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Display") FText DisplayName;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Display") FText Description;

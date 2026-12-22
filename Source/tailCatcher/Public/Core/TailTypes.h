@@ -38,7 +38,7 @@ enum class ETimeChangeReason : uint8
 {
 	Steal,       // 목표를 잡음 / 잡힘
 	Penalty,     // 목표가 아닌 사람을 때림
-	Item,        // 초콜릿, 와다닥 등
+	Item,        // 초코바, 와쵸키 등
 	Admin        // 초기화, 디버그
 };
 

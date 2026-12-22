@@ -1,4 +1,6 @@
 #include "Player/TailPlayerState.h"
+#include "Audio/TailAudioSubsystem.h"
+#include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/GameStateBase.h"
 #include "Items/ItemDefinition.h"
@@ -122,7 +124,16 @@ void ATailPlayerState::OnRep_TimeSync() { OnTimeChanged.Broadcast(GetRemainingTi
 void ATailPlayerState::OnRep_Target() { OnTargetChanged.Broadcast(Target); }
 void ATailPlayerState::OnRep_Items() { OnItemsChanged.Broadcast(); }
 void ATailPlayerState::OnRep_Alive() { OnAliveChanged.Broadcast(bAlive); }
-void ATailPlayerState::OnRep_Color() { OnColorChanged.Broadcast(); }
+void ATailPlayerState::OnRep_Color()
+{
+	// 실제 색상이나 위장 색상이 바뀌어도 위장이 해제된 순간에만 종료음을 낸다.
+	if (bWasDisguised && !bHasFakeColor && GetPawn())
+	{
+		if (auto* Audio = UTailAudioSubsystem::Get(GetWorld())) Audio->PlayBuffEnd(ETailItem::Disguise, GetPawn()->GetActorLocation());
+	}
+	bWasDisguised = bHasFakeColor;
+	OnColorChanged.Broadcast();
+}
 
 void ATailPlayerState::AuthDisguise(const FLinearColor& Color, float Duration)
 {

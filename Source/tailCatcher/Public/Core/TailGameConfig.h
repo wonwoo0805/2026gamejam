@@ -37,10 +37,14 @@ public:
 	// --- 매치 ---
 	UPROPERTY(EditDefaultsOnly, Category = "Match") int32 MinPlayers = 4;
 	UPROPERTY(EditDefaultsOnly, Category = "Match") int32 MaxPlayers = 8;
-	/** 사람이 이보다 적으면 봇으로 채움 (MinPlayers ~ MaxPlayers) */
-	UPROPERTY(EditDefaultsOnly, Category = "Match") int32 FillBotsTo = 4;
 	UPROPERTY(EditDefaultsOnly, Category = "Match") float CountdownTime = 3.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Match") int32 InventorySlots = 2;
+
+	bool CanStartWith(int32 Humans, int32 Bots) const
+	{
+		const int64 Total = int64(Humans) + Bots;
+		return Humans > 0 && Bots >= 0 && Total >= FMath::Max(2, MinPlayers) && Total <= MaxPlayers;
+	}
 
 	/** 플레이어 색깔 목록. 번호 순서대로 부여 */
 	UPROPERTY(EditDefaultsOnly, Category = "Match") TArray<FLinearColor> PlayerColors;

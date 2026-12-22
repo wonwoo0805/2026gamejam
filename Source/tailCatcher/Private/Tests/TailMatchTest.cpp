@@ -2,10 +2,12 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "AI/TailAIController.h"
 #include "BrainComponent.h"
 #include "UI/TailHUD.h"
+#include "Game/TailGameInstance.h"
 #include "Game/TailGameMode.h"
 #include "Game/TailGameState.h"
 #include "Character/TailCharacter.h"
@@ -34,19 +36,39 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	if (!GS || GS->GetMatchPhase() != ETailMatchPhase::Lobby) return false;
 	UTailGameConfig* Config = const_cast<UTailGameConfig*>(GM->GetConfig());
 	if (!TestNotNull(TEXT("Config"), Config)) return false;
+	UTailGameInstance* GI = World->GetGameInstance<UTailGameInstance>();
+	if (!TestNotNull(TEXT("Lobby game instance"), GI)) return false;
+	TestFalse(TEXT("Too few participants"), GI->PrepareMatch(2, Config));
+	TestFalse(TEXT("Too many participants"), GI->PrepareMatch(8, Config));
+	TestFalse(TEXT("Negative selection"), GI->PrepareMatch(-1, Config));
+	TestTrue(TEXT("Four humans need no bots"), Config->CanStartWith(4, 0));
+	TestTrue(TEXT("Two humans and six bots"), Config->CanStartWith(2, 6));
+	TestFalse(TEXT("Two humans and seven bots"), Config->CanStartWith(2, 7));
+	GM->StartTailMatch();
+	TestTrue(TEXT("No automatic fill"), GS->GetMatchPhase() == ETailMatchPhase::Lobby && GS->PlayerArray.Num() == 1);
+	if (!TestTrue(TEXT("One human and three bots"), GI->PrepareMatch(3, Config))) return false;
 	const float Countdown = Config->CountdownTime;
 	Config->CountdownTime = 0.f;
 	GM->StartTailMatch();
 	Config->CountdownTime = Countdown;
 	const auto Players = GM->GetAlivePlayers();
-	if (!TestEqual(TEXT("Bot fill"), Players.Num(), 4)) return false;
+	if (!TestEqual(TEXT("Selected lobby roster"), Players.Num(), 4)) return false;
 	if (!TestEqual(TEXT("Default items"), GS->DefaultItems.Num(), 11)) return false;
 	TMap<ETailItem, UItemDefinition*> Items;
+	TSet<FString> ItemNames;
+	TSet<UTexture2D*> ItemIcons;
 	for (UItemDefinition* Item : GS->DefaultItems)
 	{
-		if (Item) Items.Add(Item->Kind, Item);
+		if (!Item) continue;
+		TestTrue(FString::Printf(TEXT("Item usable in multicast: %s"), *Item->GetName()),
+			Item->IsNameStableForNetworking() && Item->IsSupportedForNetworking());
+		Items.Add(Item->Kind, Item);
+		if (!Item->DisplayName.IsEmpty()) ItemNames.Add(Item->DisplayName.ToString());
+		if (Item->Icon) ItemIcons.Add(Item->Icon.Get());
 	}
 	if (!TestEqual(TEXT("Unique item kinds"), Items.Num(), GS->DefaultItems.Num())) return false;
+	TestEqual(TEXT("Distinct guide names"), ItemNames.Num(), Items.Num());
+	TestEqual(TEXT("Distinct guide icons"), ItemIcons.Num(), Items.Num());
 	if (World->GetMapName().EndsWith(TEXT("Level_Backroom")))
 	{
 		int32 Machines = 0;
@@ -70,11 +92,49 @@ bool FTailMatchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Can act"), Attacker->CanAct());
 	TestEqual(TEXT("Initial target"), A->GetTargetPlayerState(), B);
 	TestEqual(TEXT("Chaser"), GM->GetChaserOf(B), A);
+	const float Initial = Config->StartingTime;
+	auto UseWatchoki = [this, A, Attacker, &Items]()
+	{
+		TestTrue(TEXT("Add Watchoki"), A->AuthAddItem(Items.FindRef(ETailItem::Wadadak)));
+		TestTrue(TEXT("Use Watchoki"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
+		TestNull(TEXT("Watchoki consumed"), A->GetItemInSlot(0));
+	};
+	UseWatchoki();
+	int32 Recipients = 0;
+	for (ATailPlayerState* Player : Players)
+	{
+		if (Player->GetRemainingTime() > Initial)
+		{
+			++Recipients;
+			TestEqual(TEXT("Recipient pays 5 and receives 20"), Player->GetRemainingTime(), Initial - 5.f + 20.f);
+		}
+		else TestEqual(TEXT("Watchoki contribution"), Player->GetRemainingTime(), Initial - 5.f);
+	}
+	TestEqual(TEXT("One Watchoki recipient"), Recipients, 1);
+
+	// 전원이 5초 이하인 경우에도 모인 시간은 사라지지 않고, 기존 0초 참가자는 제외된다.
+	A->AuthSetRemainingTime(2.5f, true);
+	B->AuthSetRemainingTime(0.f, true);
+	C->AuthSetRemainingTime(5.f, true);
+	D->AuthSetRemainingTime(1.f, true);
+	UseWatchoki();
+	TestEqual(TEXT("Expired clock stays expired"), B->GetRemainingTime(), 0.f);
+	Recipients = 0;
+	for (ATailPlayerState* Player : Players)
+	{
+		if (Player->GetRemainingTime() > 0.f)
+		{
+			++Recipients;
+			TestEqual(TEXT("Only actual contributions paid out"), Player->GetRemainingTime(), 8.5f);
+		}
+		Player->AuthSetRemainingTime(Initial, true);
+	}
+	TestEqual(TEXT("One recipient even when all pay their last second"), Recipients, 1);
+
 	TestTrue(TEXT("Add reverse"), A->AuthAddItem(Items.FindRef(ETailItem::Reverse)));
 	TestTrue(TEXT("Use reverse"), Attacker->TryUseItem(0, FVector::ForwardVector, nullptr));
 	TestEqual(TEXT("Reverse"), A->GetTargetPlayerState(), D);
 	GM->ReverseChain();
-	const float Initial = Config->StartingTime;
 	GM->ResolveCatch(Attacker, Victim);
 	TestEqual(TEXT("Steal"), A->GetRemainingTime(), Initial + Config->StealAmount);
 	TestEqual(TEXT("Victim"), B->GetRemainingTime(), Initial - Config->StealAmount);
